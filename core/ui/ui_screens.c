@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Slate project contributors
 // Home, quick settings and the boot splash, laid out from the display size (docs/ux/information-architecture.md 3, 5;
 // docs/ux/wireframes). Regions top to bottom: status strip, place, talk target, activity, hint row.
 #include <string.h>
@@ -69,6 +70,15 @@ static void accent_apply(void)
 		[UI_ACCENT_PINK] = RGB565(0, 40, 152),
 	};
 	uint8_t a = ui_accent < UI_ACCENT_COUNT ? ui_accent : UI_ACCENT_DEFAULT;
+#if CONFIG_UI_TACTICAL_SLATE
+	if (ui_theme == UI_THEME_TACTICAL_SLATE && a == UI_ACCENT_DEFAULT) {
+		ui_col.strip_bg = RGB565(232, 235, 239);
+		ui_col.strip_warn = RGB565(104, 56, 0);
+		ui_col.focus_fg = RGB565(0, 0, 0);
+		ui_col.chnum = ui_col.fg;
+		return;
+	}
+#endif
 	color_t c = acc[a];
 	if (a == UI_ACCENT_DEFAULT && ui_theme == UI_THEME_HIGH_CONTRAST)
 		c = RGB565(255, 255, 255);	// high contrast has no gray: its default strip is white
@@ -77,7 +87,7 @@ static void accent_apply(void)
 	if (a != UI_ACCENT_DEFAULT) {
 		ui_col.focus = c;
 		ui_col.focus_fg = RGB565(0, 0, 0);
-		ui_col.chnum = ui_theme == UI_THEME_LIGHT ? ui_col.fg : c;	// light shades don't read as digits on white
+		ui_col.chnum = ui_col.bg == RGB565(255, 255, 255) ? ui_col.fg : c;	// light shades don't read as digits on white
 	}
 }
 
@@ -125,7 +135,29 @@ void ui_theme_set(uint8_t theme)
 		ui_col.focus = RGB565(64, 128, 232);
 		ui_col.hint_bg = RGB565(224, 224, 224);
 		ui_col.priv = RGB565(0, 72, 200);
-	} else if (theme == UI_THEME_HIGH_CONTRAST) {
+	}
+#if CONFIG_UI_TACTICAL_SLATE
+	else if (theme == UI_THEME_TACTICAL_SLATE) {
+		// Tactical Light: white field, black primary text and neutral gray panels.
+		// RX, TX and warning hues are readable both on white and behind black status words.
+		ui_col.bg = RGB565(255, 255, 255);
+		ui_col.fg = RGB565(0, 0, 0);
+		ui_col.dim = RGB565(56, 56, 56);
+		ui_col.line = RGB565(112, 112, 112);
+		ui_col.tx = RGB565(216, 48, 40);
+		ui_col.rx = RGB565(0, 136, 40);
+		ui_col.warn = RGB565(160, 104, 0);
+		ui_col.idle = RGB565(224, 227, 231);
+		ui_col.hint_bg = RGB565(248, 248, 248);
+		ui_col.focus = RGB565(216, 220, 225);
+		ui_col.priv = RGB565(0, 72, 168);
+		ui_col.pill_fg = ui_col.pill_dark_fg;
+		ui_col.idle_fg = ui_col.fg;
+		accent_apply();
+		return;
+	}
+#endif
+	else if (theme == UI_THEME_HIGH_CONTRAST) {
 		// High contrast: pure black and white, saturated meaning colors, nothing gray
 		ui_col.bg = RGB565(0, 0, 0);
 		ui_col.fg = ui_col.dim = RGB565(255, 255, 255);
@@ -1043,6 +1075,15 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first);
 static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s);
 #endif
 
+static inline bool slate_home(void)
+{
+#if CONFIG_UI_TACTICAL_SLATE
+	return ui_theme == UI_THEME_TACTICAL_SLATE && gfx_bpp() != 1;
+#else
+	return false;
+#endif
+}
+
 static void draw_place(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -1051,6 +1092,8 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 	sbuf_t b;
 
 	if (L->zone_y >= 0) {
+		if (slate_home())
+			gfx_fill(0, L->zone_y, w, L->small->h, ui_col.hint_bg);
 		// Zone (or VFO and its step) left, position in the zone right
 		char right[16];
 		sb_init(&b, right, sizeof right);
@@ -1092,6 +1135,12 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 
 	int y = L->channel_y;
 	int base = y + L->large->ascent;
+	// Only the resting channel is highlighted; active call and entry colors retain their original meanings.
+	bool selected = slate_home() && v->state == RS_IDLE && !s->entry;
+	if (selected)
+		gfx_fill(0, y, w, L->large->h, ui_col.focus);
+	color_t name_color = selected ? ui_col.focus_fg : ui_col.fg;
+	color_t detail_color = selected ? ui_col.focus_fg : ui_col.dim;
 	if (v->vfo || s->entry) {
 		// The frequency large, the TX frequency in red while transmitting; while typing, the digits so far and
 		// blanks for the rest
@@ -1101,11 +1150,11 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 			home_entry_text(s, buf, sizeof buf);
 		else
 			sb_freq(&b, tx ? v->ch.tx_hz : v->ch.rx_hz);
-		int x = gfx_text(L->large, 0, y, buf, s->entry ? ui_col.warn : tx ? ui_col.tx : ui_col.fg);
+		int x = gfx_text(L->large, 0, y, buf, s->entry ? ui_col.warn : tx ? ui_col.tx : name_color);
 		if (x + L->small->w / 2 + gfx_text_width(L->small, "MHz") <= w)	// 5 decimals leave no room on 120 px
-			gfx_text(L->small, x + L->small->w / 2, base - L->small->ascent, "MHz", ui_col.dim);
+			gfx_text(L->small, x + L->small->w / 2, base - L->small->ascent, "MHz", detail_color);
 		if (L->zone_y < 0 && !s->entry)
-			gfx_text(L->small, w - 3 * L->small->w, base - L->small->ascent, "VFO", ui_col.dim);
+			gfx_text(L->small, w - 3 * L->small->w, base - L->small->ascent, "VFO", detail_color);
 		return;
 	}
 
@@ -1113,7 +1162,7 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 	// too long even for the small font is shortened from the middle
 	sb_init(&b, buf, sizeof buf);
 	sb_u32(&b, v->channel_number, 1);
-	int x = gfx_text(L->medium, 0, base - L->medium->ascent, buf, gfx_bpp() == 1 ? ui_col.dim : ui_col.chnum) +
+	int x = gfx_text(L->medium, 0, base - L->medium->ascent, buf, selected ? ui_col.focus_fg : gfx_bpp() == 1 ? ui_col.dim : ui_col.chnum) +
 		L->medium->w / 2;
 	int avail = w - x;
 	if (v->temporary)
@@ -1124,9 +1173,9 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 	if (gfx_text_width(nf, v->ch.name) > avail)
 		nf = L->small;
 	gfx_text_fit(nf, v->ch.name, avail, fit, sizeof fit);
-	x = gfx_text(nf, x, nf == L->large ? y : base - nf->ascent, fit, ui_col.fg);
+	x = gfx_text(nf, x, nf == L->large ? y : base - nf->ascent, fit, name_color);
 	if (v->temporary)
-		gfx_text(L->medium, x, base - L->medium->ascent, GLYPH_DOT, ui_col.warn);
+		gfx_text(L->medium, x, base - L->medium->ascent, GLYPH_DOT, selected ? ui_col.focus_fg : ui_col.warn);
 }
 
 static void draw_talk(const radio_view_t *v, bool label_first)
@@ -2656,7 +2705,10 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 		sb_str(&b, v->ch.name);
 	const font_t *f = large_font(buf, room, form, sizeof form);
 	gfx_text_fit(f, form, w, fit, sizeof fit);
-	gfx_text(f, 0, y, fit, tx ? ui_col.tx : ui_col.fg);
+	bool selected = slate_home() && v->state == RS_IDLE && !s->entry;
+	if (selected)
+		gfx_fill(0, y, w, f->h, ui_col.focus);
+	gfx_text(f, 0, y, fit, selected ? ui_col.focus_fg : tx ? ui_col.tx : ui_col.fg);
 	y += room;
 	sb_init(&b, buf, sizeof buf);
 #if CONFIG_DMR
@@ -2708,6 +2760,9 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 		draw_home_large(v, s);
 	} else {
 		draw_place(v, s);
+		if (slate_home())
+			gfx_fill(0, ui_layout.talk_y, gfx_width(),
+				ui_layout.chips_y + ui_layout.small->h - ui_layout.talk_y, ui_col.hint_bg);
 		draw_talk(v, s->label_first);
 		draw_chips(v, s);
 		if (ui_layout.sep_y >= 0)

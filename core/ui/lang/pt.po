@@ -4038,6 +4038,11 @@ msgid "Night (red)"
 msgstr "Noite (vermelho)"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_TACTICAL_SLATE"
+msgid "Tactical Light"
+msgstr "Tático claro"
+
+#: core/ui/ui_menus.c
 msgctxt "VALUE_DEFAULT"
 msgid "Default"
 msgstr "Padrão"

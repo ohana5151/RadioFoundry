@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Slate project contributors
 // The radio's own settings, kept across power cycles (docs/spec/settings-store.md): where the radio was (zone,
 // channel, VFO), the VFO's settings and the user's preferences. Stored as versioned records appended to a ring of
 // flash sectors (board.flash->map settings area): a record is valid only once its commit word is programmed, so a
@@ -368,7 +369,25 @@ static inline void settings_set_aprs_cp_ssid(settings_t *s, uint8_t ssid_plus_1)
 #define SETTINGS_HOME_LABEL_FIRST	0x80u
 // Each reader has an _of form that takes the field's value, for a caller that read just that field (SETTINGS_FIELD)
 static inline uint8_t settings_theme_of(uint8_t theme) { return theme & SETTINGS_SMALL_MASK; }
-static inline uint8_t settings_theme(const settings_t *s) { return settings_theme_of(s->theme); }
+// Tactical Light uses the same reserved bit as Tactical Slate; older firmware falls back to Dark.
+#define SETTINGS_DISPLAY_SLATE 0x04u
+#define SETTINGS_THEME_SLATE 4u
+#define SETTINGS_THEME_MAX (CONFIG_UI_TACTICAL_SLATE ? SETTINGS_THEME_SLATE : 3u)
+static inline uint8_t settings_display_theme_of(uint8_t theme, uint8_t sound_flags)
+{
+	return CONFIG_UI_TACTICAL_SLATE && (sound_flags & SETTINGS_DISPLAY_SLATE) ?
+		SETTINGS_THEME_SLATE : settings_theme_of(theme);
+}
+static inline uint8_t settings_theme(const settings_t *s) { return settings_display_theme_of(s->theme, s->sound_flags); }
+static inline void settings_set_display_theme(settings_t *s, uint8_t value)
+{
+	if (value > SETTINGS_THEME_MAX)
+		value = SETTINGS_THEME_MAX;
+	if (CONFIG_UI_TACTICAL_SLATE)
+		s->sound_flags = (uint8_t)((s->sound_flags & ~SETTINGS_DISPLAY_SLATE) |
+			(value == SETTINGS_THEME_SLATE ? SETTINGS_DISPLAY_SLATE : 0u));
+	s->theme = (uint8_t)((s->theme & ~SETTINGS_SMALL_MASK) | (value & SETTINGS_SMALL_MASK));
+}
 static inline uint8_t settings_updown_home_of(uint8_t updown_home)
 {
 	return (updown_home & 3u) <= 2u ? updown_home & 3u : 0;
@@ -400,7 +419,7 @@ static inline void settings_set_crash_contact(settings_t *s, uint16_t num)
 	s->updown_home = (uint8_t)((s->updown_home & 0x83u) | (((num >> 6) & 0x1Fu) << 2));
 }
 
-// settings_t.sound_flags (bits 2..3 reserved, 0)
+// settings_t.sound_flags (bit 2 custom theme, bit 3 reserved, 0)
 #define SETTINGS_KNOB_LOCK		0x01u	// the volume knob does nothing while the keys are locked (Settings > Key lock > Knob when locked Off)
 #define SETTINGS_SOUND_HANDSET_SPK	0x02u	// the hand microphone's speaker plays beside the radio's own (Settings > Sound > Hand mic
 						// speaker; 0 = off, as an older record reads). radio_set_speaker_out, SPK_OUT_HANDSET

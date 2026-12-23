@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Slate project contributors
 // core/storage (the sector journal) and core/settings (the record ring) on a simulated NOR flash, with power cuts
 // at every point of a save and of a sector rewrite: after the next boot the old or the new content is there, whole,
 // never a mix; wear goes round the ring; old and new record sizes load.
@@ -1320,6 +1321,33 @@ static void test_write_across_sectors(void)
 }
 
 // settings_read_field: one field of the settings in force, whatever its width, as the struct holds it
+static void test_tactical_slate_settings(void)
+{
+#if CONFIG_UI_TACTICAL_SLATE
+	sim_flash_create(FLASH_SIZE, &map);
+	boot();
+	settings_t *w = settings_begin();
+	settings_set_crash_contact(w, 812);
+	w->sound_flags = SETTINGS_KNOB_LOCK | SETTINGS_SOUND_HANDSET_SPK;
+	settings_set_tones_off(w, 5);
+	settings_set_display_theme(w, SETTINGS_THEME_SLATE);
+	settings_end(1);
+	CHECK(settings_flush());
+	boot();
+	settings_t s;
+	settings_read(&s);
+	CHECK(settings_theme(&s) == SETTINGS_THEME_SLATE && settings_theme_of(s.theme) == 0);
+	CHECK(settings_crash_contact(&s) == 812 && settings_tones_off(&s) == 5);
+	CHECK((s.sound_flags & 3u) == 3u);
+	w = settings_begin();
+	settings_set_display_theme(w, 1);
+	settings_end(2);
+	settings_read(&s);
+	CHECK(settings_theme(&s) == 1 && !(s.sound_flags & SETTINGS_DISPLAY_SLATE));
+	CHECK(settings_crash_contact(&s) == 812 && settings_tones_off(&s) == 5 && (s.sound_flags & 3u) == 3u);
+#endif
+}
+
 static void test_read_field(void)
 {
 	sim_flash_create(FLASH_SIZE, &map);
@@ -1369,6 +1397,7 @@ int main(void)
 	test_native_and_jobs();
 	test_settings_layout();
 	test_crash_bits();
+	test_tactical_slate_settings();
 	test_read_field();
 	test_sound_flags();
 	test_map_end();

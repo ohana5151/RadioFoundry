@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Slate project contributors
 // UI drawing on the host: text helpers, row-change flushing, and Home / quick settings rendered at each display
 // class (160x120 and 160x128 color, 128x64 mono, 240x320 layout only), written to out/*.ppm for a look. The 16-color
 // frame buffer (bpp 4: palette, reuse, nearest color, captures) and anti-aliased text.
@@ -657,6 +658,45 @@ static void test_night_palette(void)
 	gfx_init(&disp);
 }
 
+static void test_tactical_slate(void)
+{
+#if CONFIG_UI_TACTICAL_SLATE
+	hal_display_t d = disp;
+	d.width = 160; d.height = 120; d.bpp = 16;
+	d.inset_top = d.inset_bottom = d.inset_left = d.inset_right = 0;
+	CHECK(gfx_init(&d));
+	ui_layout_init();
+	ui_accent_set(UI_ACCENT_DEFAULT);
+	ui_theme_set(UI_THEME_TACTICAL_SLATE);
+	CHECK(ui_col.bg == RGB565(255, 255, 255));
+	CHECK(ui_col.fg == RGB565(0, 0, 0));
+	CHECK(ui_col.focus == RGB565(216, 220, 225));
+	CHECK(ui_col.focus_fg == ui_col.fg && ui_col.chnum == ui_col.fg);
+	for (uint8_t a = 0; a < UI_ACCENT_COUNT; a++) {
+		ui_accent_set(a);
+		CHECK(ui_col.focus_fg == ui_col.fg && ui_col.chnum == ui_col.fg);
+	}
+	ui_accent_set(UI_ACCENT_DEFAULT);
+	CHECK(ui_col.idle_fg == ui_col.fg && ui_col.rx != ui_col.tx);
+	radio_view_t v;
+	ui_state_t st = {0};
+	base_view(&v);
+	ui_draw_home(&v, &st);
+	int selected = 0, ink = 0;
+	for (int y = ui_layout.channel_y; y < ui_layout.channel_y + ui_layout.large->h; y++)
+		for (int x = 0; x < gfx_width(); x++) {
+			selected += gfx_get_pixel(x, y) == ui_col.focus;
+			ink += gfx_get_pixel(x, y) == ui_col.focus_fg;
+		}
+	CHECK(selected > 100 && ink > 20);
+	v.state = RS_RX;
+	ui_draw_home(&v, &st);
+	CHECK(gfx_get_pixel(gfx_width() - 1, ui_layout.channel_y) != ui_col.focus);
+	ui_theme_set(UI_THEME_DARK);
+	gfx_init(&disp);
+#endif
+}
+
 static void test_big_text(void)
 {
 	hal_display_t d = disp;
@@ -1141,6 +1181,7 @@ int main(void)
 	test_hc_strip_white();
 	test_signal_bars_visible();
 	test_night_palette();
+	test_tactical_slate();
 
 	printf(fails ? "# FAILED gfxTest: %d\n" : "# PASSED gfxTest\n", fails);
 	return fails != 0;

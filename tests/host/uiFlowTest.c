@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Slate project contributors
 // The automated UI checks of docs/ux/usability-tests.md 2, in the host simulator:
 // - press budgets: each task flow of docs/ux/task-flows.md as a script on the reference key maps, at most its budget
 //   (impossible on a key map that should have it = failure);
@@ -1664,7 +1665,11 @@ static const flow_t flows_k[] = {
 	{ "S theme light (color screens)", "", "ok 7 2 down down ok", "set7=1", 6, false },
 	{ "S highlight color red (the first after Default)", "", "ok 7 2 down down down ok", "set61=1", 7, false },
 	{ "S filled status bar off (on by default)", "", "ok 7 2 down down down down ok", "set62=0", 8, false },
-	{ "S theme night, the last", "", "ok 7 2 down down ok ok ok", "set7=3", 8, false },
+	{ "S theme night", "", "ok 7 2 down down ok ok ok", "set7=3", 8, false },
+#if CONFIG_UI_TACTICAL_SLATE
+	{ "S Tactical Light theme", "", "ok 7 2 down down ok ok ok ok", "set7=4", 9, false },
+	{ "S Tactical Light wraps to Dark", "", "ok 7 2 down down ok ok ok ok ok", "set7=0", 10, false },
+#endif
 	// Night shows red only: its highlight is its own red, so the row is dimmed and says why
 	{ "S night: the highlight color is red only", "theme:night ok 7 2 down down down", "ok",
 	  "toast=Night_theme set61=0", 1, false },

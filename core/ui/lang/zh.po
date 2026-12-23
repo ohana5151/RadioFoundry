@@ -4040,6 +4040,11 @@ msgid "Night (red)"
 msgstr "晚间（红色）"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_TACTICAL_SLATE"
+msgid "Tactical Light"
+msgstr "Tactical Light"
+
+#: core/ui/ui_menus.c
 msgctxt "VALUE_DEFAULT"
 msgid "Default"
 msgstr "默认"
