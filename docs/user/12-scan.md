@@ -28,10 +28,10 @@ If dual watch is running, starting a scan stops it. The radio stays on the selec
 - Turn on [digital monitor](09-dmr.md) before you start the scan to stop on a call to any talkgroup, not only
   the channel's talkgroup and RX group list. It stays on at every channel and on the one the scan ends on. Pressing
   **Monitor** on a DMR channel during the scan turns it off or on for the rest of the scan.
-- On a signal the scan holds. It moves on 2 s after the signal ends, and stays if the signal comes back.
+- On a signal the scan holds. It moves on after the configured Scan after RX delay (default 5 s), and stays if the signal comes back.
 - Holding **Monitor** pauses the scan.
 
-**Optional automatic restart after transmitting:** Settings > Talk & listen > Scan after TX. Select Off (default), 0.5, 1, 1.5, 2, 3 or 5 seconds. On a zone scan, PTT still talks on the held channel or returns to the starting channel. After the transmission actually ends, the radio waits for a quiet interval before resuming; incoming replies restart the wait. Back or a manual channel/zone change cancels the restart. Temporary skipped channels stay skipped. VFO scan and dual watch are unchanged.
+**Optional automatic restart after transmitting:** Settings > Talk & listen > Scan after TX. Select Off, 0.5, 1, 1.5, 2, 3, 5 (default) or 10 seconds. On a zone scan, PTT still talks on the held channel or returns to the starting channel. After the transmission actually ends, the radio waits for a quiet interval before resuming; incoming replies restart the wait. Back or a manual channel/zone change cancels the restart. Temporary skipped channels stay skipped. VFO scan and dual watch are unchanged.
 
 ## While scanning
 

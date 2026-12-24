@@ -7022,9 +7022,11 @@ static const int16_t v_bcast_step[] = { 200, 100 };	// kHz
 static const tr_id_t n_bcast_step[] = { TRX(VALUE_200_KHZ, "200 kHz"), TRX(VALUE_100_KHZ, "100 kHz") };
 #endif
 #if CONFIG_SCAN
-static const int16_t v_scan_tx_wait[] = { 0, 500, 1000, 1500, 2000, 3000, 5000 };
+static const int16_t v_scan_rx_wait[] = { 500, 1000, 1500, 2000, 3000, 5000, 10000 };
+static const tr_id_t n_scan_rx_wait[] = { TRX(VALUE_0_5_S, "0.5 s"), TRX(VALUE_1_S, "1 s"), TRX(VALUE_1_5_S, "1.5 s"), TRX(VALUE_2_S, "2 s"), TRX(VALUE_3_S, "3 s"), TRX(VALUE_5_S, "5 s"), TRX(VALUE_10_S, "10 s") };
+static const int16_t v_scan_tx_wait[] = { 0, 500, 1000, 1500, 2000, 3000, 5000, 10000 };
 static const tr_id_t n_scan_tx_wait[] = { TRN(VALUE_OFF, "Off"), TRX(VALUE_0_5_S, "0.5 s"), TRX(VALUE_1_S, "1 s"),
-	TRX(VALUE_1_5_S, "1.5 s"), TRX(VALUE_2_S, "2 s"), TRX(VALUE_3_S, "3 s"), TRX(VALUE_5_S, "5 s") };
+	TRX(VALUE_1_5_S, "1.5 s"), TRX(VALUE_2_S, "2 s"), TRX(VALUE_3_S, "3 s"), TRX(VALUE_5_S, "5 s"), TRX(VALUE_10_S, "10 s") };
 #endif
 #if CONFIG_DUAL_WATCH
 static const int16_t v_dual_wait[] = { 500, 1000, 1500, 2000, 3000, 5000 };	// ms
@@ -7197,6 +7199,8 @@ static const set_item_t s_talk[] = {
 		UI_SET_SFR_CWID, v_sfrcwid, n_sfrcwid),
 #endif
 #if CONFIG_SCAN
+	LIST(TRN(SET_LABEL_SCAN_AFTER_RX, "Scan after RX"), "receive scan carrier reply delay", UI_SET_SCAN_RX_DELAY_MS,
+		v_scan_rx_wait, n_scan_rx_wait),
 	LIST(TRN(SET_LABEL_SCAN_AFTER_TX, "Scan after TX"), "resume scan transmit PTT reply delay", UI_SET_SCAN_TX_DELAY_MS,
 		v_scan_tx_wait, n_scan_tx_wait),
 #endif

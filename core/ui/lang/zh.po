@@ -4490,6 +4490,11 @@ msgid "SFR CW ID"
 msgstr "单频中继 CW ID"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_SCAN_AFTER_RX"
+msgid "Scan after RX"
+msgstr "接收后扫描"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_SCAN_AFTER_TX"
 msgid "Scan after TX"
 msgstr "发射后扫描"

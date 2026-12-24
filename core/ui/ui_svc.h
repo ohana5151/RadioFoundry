@@ -523,6 +523,7 @@ typedef enum {
 	UI_SET_POS_FIXED_ALT,
 	UI_SET_SIG_START_PRESET,	// preset derived from the existing start event record
 	UI_SET_SCAN_TX_DELAY_MS,	// 0 off, otherwise post-TX zone scan delay
+	UI_SET_SCAN_RX_DELAY_MS,
 	UI_SET_COUNT
 } ui_setting_t;
 

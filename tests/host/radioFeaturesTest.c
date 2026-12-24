@@ -1422,7 +1422,9 @@ static void test_zone_scan(void)
 	hw.sig[0].hz = 0;
 	run(1500);
 	CHECK(sm.view.zone_pos == 4 && sm.view.scan_phase == SCAN_PH_RESUME);
-	run(700);
+	run(3300);
+	CHECK(sm.view.zone_pos == 4);
+	run(400);
 	CHECK(sm.view.zone_pos != 4);
 
 	// Nuisance delete: back on Other, delete it, it is never visited again
@@ -1492,6 +1494,23 @@ static void test_scan_board_dwell(void)
 	req(RREQ_SCAN, RSCAN_STOP);
 }
 
+static void test_scan_delay_settings(void)
+{
+	start();
+	CHECK(sm.set.scan_delay_ms == 5000 && sm.set.scan_tx_delay_ms == 5000);
+	const uint16_t delays[] = {500, 1000, 1500, 2000, 3000, 5000, 10000};
+	for (unsigned i = 0; i < sizeof(delays)/sizeof(delays[0]); i++) {
+		radio_settings_t s = sm.set;
+		s.scan_delay_ms = delays[i];
+		s.scan_tx_delay_ms = delays[i];
+		radio_sm_set_settings(&sm, &s, now);
+		CHECK(sm.set.scan_delay_ms == delays[i] && sm.set.scan_tx_delay_ms == delays[i]);
+		req(RREQ_SCAN, RSCAN_ZONE);
+		CHECK(sm.scan.cfg.delay_ms == delays[i]);
+		req(RREQ_SCAN, RSCAN_STOP);
+	}
+}
+
 static void test_scan_after_tx(void)
 {
 	start();
@@ -1530,6 +1549,10 @@ static void test_scan_after_tx(void)
 static void test_scan_ptt_and_modes(void)
 {
 	start();
+	// Explicitly exercise legacy stop-on-PTT mode.
+	radio_settings_t s = sm.set;
+	s.scan_tx_delay_ms = 0;
+	radio_sm_set_settings(&sm, &s, now);
 	// PTT while still searching: back to the start channel, transmit there
 	req(RREQ_SCAN, RSCAN_ZONE);
 	run(300);
@@ -1773,7 +1796,9 @@ static void test_mixed_scan(void)
 	CHECK(sm.view.zone_pos == 5);
 	run(1000);
 	CHECK(sm.view.scan_phase == SCAN_PH_RESUME);
-	run(1500);
+	run(3500);
+	CHECK(sm.view.zone_pos == 5);
+	run(1000);
 	CHECK(sm.view.zone_pos != 5);
 	req(RREQ_SCAN, RSCAN_STOP);
 	hw.sig[0].hz = 0;
@@ -6157,6 +6182,7 @@ int main(void)
 	test_beep_custom();
 	test_vibe_module();
 	test_zone_scan();
+	test_scan_delay_settings();
 	test_scan_board_dwell();
 	test_scan_ptt_and_modes();
 	test_scan_after_tx();

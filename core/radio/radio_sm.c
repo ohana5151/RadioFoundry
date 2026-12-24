@@ -207,6 +207,7 @@ void radio_settings_default(radio_settings_t *s)
 	s->scan_resume = SCAN_RESUME_CARRIER;
 	s->scan_hold_s = RADIO_SCAN_HOLD_S;
 	s->scan_delay_ms = RADIO_SCAN_DELAY_MS;
+	s->scan_tx_delay_ms = 5000;
 	s->scan_dwell_ms = RADIO_SCAN_DWELL_MS;
 	s->dual_delay_ms = RADIO_DUAL_DELAY_MS;
 	s->beep_level = 50;
@@ -8802,7 +8803,7 @@ static void persist(radio_sm_t *sm, uint32_t now_ms)
 
 static void clamp_settings(radio_settings_t *s)
 {
-	if (s->scan_tx_delay_ms > 5000 || (s->scan_tx_delay_ms != 0 && s->scan_tx_delay_ms < 500))
+	if (s->scan_tx_delay_ms > 10000 || (s->scan_tx_delay_ms != 0 && s->scan_tx_delay_ms < 500))
 		s->scan_tx_delay_ms = 0;
 #if CONFIG_SIG_TONES
 	for (int i = 0; i < SIG_EV_COUNT; i++) {
@@ -8925,7 +8926,7 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 	s->key_beep = (st->rs_flags & SETTINGS_RS_KEY_BEEP) != 0;
 	s->talk_permit = (st->rs_flags & SETTINGS_RS_NO_TALK_PERMIT) == 0;
 	s->scan_resume = st->rs_scan_resume;
-	s->scan_tx_delay_ms = st->rs_scan_tx_delay_ms <= 5000 ? (uint16_t)st->rs_scan_tx_delay_ms : 0;
+	s->scan_tx_delay_ms = st->rs_scan_tx_delay_ms <= 10000 ? (uint16_t)st->rs_scan_tx_delay_ms : 0;
 	s->scan_hold_s = st->rs_scan_hold_s;
 	s->scan_delay_ms = st->rs_scan_delay_ms;
 	s->scan_dwell_ms = st->rs_scan_dwell_ms;

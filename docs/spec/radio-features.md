@@ -31,8 +31,8 @@ quick changes therefore never reads back a value from before its own last change
 | `tx_inhibit` | off | refuse every transmission (`tx_deny=inhibit`) |
 | `scan_resume` | carrier | time (move on after `scan_hold_s` on a signal, or when it ends), carrier (move on `scan_delay_ms` after it ends), stop (the scan ends on the first signal) |
 | `scan_hold_s` | 5 | time mode's hold |
-| `scan_delay_ms` | 2000 | wait after a signal ends before moving on (a pause between overs) |
-| `scan_tx_delay_ms` | 0 (off) | optional zone scan restart after local PTT and the RF tail, after 500–5000 ms of quiet; received replies reset the wait |
+| `scan_delay_ms` | 5000 | wait after a signal ends before moving on (a pause between overs) |
+| `scan_tx_delay_ms` | 5000 | optional zone scan restart after local PTT and the RF tail, after 500–10000 ms of quiet; received replies reset the wait |
 | `scan_dwell_ms` | the board's dwell (150) | stored and shown only: the scan uses its board's dwell (`RADIO_SCAN_DWELL_MS`, below), so a board's measured value reaches radios whose settings were saved before it |
 | `scan_priority` | off | zone scan: the start channel again after every 2 others |
 | `scan_beep` | off | a short beep when the scan stops on a signal |

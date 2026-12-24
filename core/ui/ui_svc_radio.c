@@ -571,6 +571,9 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		break;
 #endif
 #if CONFIG_SCAN
+	case UI_SET_SCAN_RX_DELAY_MS:
+		rs.scan_delay_ms = v16;
+		break;
 	case UI_SET_SCAN_TX_DELAY_MS:
 		rs.scan_tx_delay_ms = v16;
 		break;

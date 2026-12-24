@@ -4488,6 +4488,11 @@ msgid "SFR CW ID"
 msgstr "ID CW SFR"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_SCAN_AFTER_RX"
+msgid "Scan after RX"
+msgstr "Scansione dopo RX"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_SCAN_AFTER_TX"
 msgid "Scan after TX"
 msgstr "Scansione dopo TX"
