@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y zlib1g-dev
           python3 tools/i18n.py --check
-          make -C tests/host -j2 gfxTest settingsTest uiFlowTest uiFlowTestNoColor radioCoreTest sigToneTest radioFeaturesTest
+          make -C tests/host -j2 gfxTest settingsTest uiFlowTest uiFlowTestNoColor radioCoreTest sigToneTest radioFeaturesTest radioCoreTestP25 radioCoreTestP25T radioCoreTestP25NoCodec radioCoreTestP25T2
           cd tests/host
           ./gfxTest
           ./settingsTest
@@ -44,6 +44,10 @@ jobs:
           ./radioCoreTest
           ./sigToneTest
           ./radioFeaturesTest
+          ./radioCoreTestP25
+          ./radioCoreTestP25T
+          ./radioCoreTestP25NoCodec
+          ./radioCoreTestP25T2
 
       - name: Select pinned C-SKY toolchain
         run: |

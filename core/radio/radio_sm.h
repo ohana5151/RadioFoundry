@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // The radio core's state machine, without the RTOS: it takes requests and the time, polls board.radio and keeps
 // the view. radio_task.c runs it in a task; the host tests run it against a fake board.
 #ifndef RADIO_SM_H
@@ -481,6 +482,10 @@ typedef struct {
 #endif
 #if CONFIG_SIG_TONES
 	uint32_t fm_pre_ms;		// FM: PTT is down and the start tone plays on the speaker before keying (fm_start_before_key); its start, 0 = none
+#if CONFIG_P25
+	uint32_t p25_pre_ms;		// pending simplex PTT, while the local start tone plays
+	uint32_t p25_pre_quiet_ms;	// the speaker has drained; wait for the acoustic tail
+#endif
 	uint8_t fm_pre_go;		// ptt_down's second pass: 1 = the tone has played (key now), 2 = key without waiting
 #endif
 #if CONFIG_DTMF

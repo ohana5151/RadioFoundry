@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // The radio core's state machine: channel / zone / VFO selection, software squelch, PTT checks and the TX timer,
 // and the everyday features around them (docs/spec/radio-features.md): scan, busy channel lockout, roger beep and
 // 1750 Hz burst, VOX, beeps, the battery monitor and receiver battery saving.
@@ -1078,6 +1079,10 @@ static radio_bw_t mode_bw(uint8_t mode, uint8_t bw)
 
 static void tune(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	// A retune must never inherit a held PTT from the previous channel.
+	sm->p25_pre_ms = 0;
+#endif
 	#if CONFIG_SATELLITE_TLE
 	if ((sm->satellite_session || (sm->satellite_pending && sm->satellite_restore_config_pending)) &&
 	    !satellite_same_channel(sm)) {
@@ -7333,6 +7338,9 @@ static void air_retry(radio_sm_t *sm, uint32_t now_ms)
 // transmission, and the transmitter goes off. Called from dmr_end, so every path that takes the modem stops them too
 static void air_stop(radio_sm_t *sm)
 {
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	sm->p25_pre_ms = 0;
+#endif
 	sm->air_retry_ms = 0;
 #if CONFIG_P25
 	radio_p25_end();
@@ -7366,6 +7374,20 @@ static void air_stop(radio_sm_t *sm)
 #endif
 }
 
+// Check before announcing a voice transmission, and again before keying.
+static uint8_t air_key_reason(const radio_air_ops_t *o)
+{
+	if (!o->running())
+		return TXDENY_REFUSED;
+	if (o->no_tx != NULL && o->no_tx())
+		return TXDENY_AIR_NO_TX;
+	if (board.modem_version_unsupported != NULL && board.modem_version_unsupported())
+		return TXDENY_MODEM_VERSION;
+	if (board_modem_voice() && dmr_call_modem_fault())
+		return TXDENY_MODEM_FAULT;
+	return TXDENY_NONE;
+}
+
 // PTT on an air mode's channel, tx_check passed: the header queued, the transmitter keyed at the channel's power, the
 // provider started (hal_air.h: it keys only inside that). A refusal after the engine began ends at its AIR_TX_DONE
 // in air_tick, which switches off
@@ -7373,21 +7395,9 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
 	const radio_air_ops_t *o = air_ops(sm);
-
-	if (!o->running()) {
-		deny(sm, TXDENY_REFUSED);	// no engine on this board (no provider, no fit, no memory)
-		return;
-	}
-	if (o->no_tx != NULL && o->no_tx()) {
-		deny(sm, TXDENY_AIR_NO_TX);	// the provider receives this profile only
-		return;
-	}
-	if (board.modem_version_unsupported != NULL && board.modem_version_unsupported()) {
-		deny(sm, TXDENY_MODEM_VERSION);
-		return;
-	}
-	if (board_modem_voice() && dmr_call_modem_fault()) {
-		deny(sm, TXDENY_MODEM_FAULT);	// its encoder gives no voice while it restarts: the over would be silent
+	uint8_t reason = air_key_reason(o);
+	if (reason != TXDENY_NONE) {
+		deny(sm, reason);
 		return;
 	}
 	bool primed = o->tx_prepare();
@@ -7417,6 +7427,59 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 	air_poll(sm);			// the engine's transmit state in the view now, not at the next tick
 	changed(sm);
 }
+
+#if CONFIG_P25 && CONFIG_SIG_TONES
+// Only conventional simplex, with the shared start chain explicitly set to speaker only.
+// Trunked, split-frequency and receive-only air paths retain their previous behavior.
+static bool p25_simplex(const radio_sm_t *sm)
+{
+	const channel_t *ch = &sm->view.ch;
+	return ch->mode == RADIO_MODE_P25 && ch->kind != CODEPLUG_KIND_P25_TRUNK &&
+	       !radio_p25_trunked() && ch->rx_hz == ch->tx_hz;
+}
+
+static bool p25_start_local(const radio_sm_t *sm)
+{
+	return p25_simplex(sm) && !sm->host_audio && !sm->view.ch.no_beep &&
+	       sm->set.sig_fm[SIG_EV_BEGIN] == SIG_OUT_LOCAL;
+}
+
+// Wait for the speaker and its queue, then leave an acoustic guard before the microphone is enabled.
+// Unlike FM's existing hold, a stuck audio path fails closed rather than keying after a timeout.
+#define P25_PREKEY_QUIET_MS	60u
+#define P25_PREKEY_MAX_MS	1500u
+
+static void p25_prekey_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (!sm->ptt || !p25_simplex(sm) || sm->hotspot || BENCH_HELD(sm) || sm->host_audio) {
+		sm->p25_pre_ms = 0;
+		return;
+	}
+	uint8_t reason = tx_check(sm);
+	if (reason == TXDENY_NONE)
+		reason = air_key_reason(&radio_p25_air);
+	if (reason == TXDENY_NONE && (now_ms - sm->p25_pre_ms >= P25_PREKEY_MAX_MS || sm->air_tx))
+		reason = TXDENY_REFUSED;
+	if (reason != TXDENY_NONE) {
+		sm->p25_pre_ms = 0;
+		deny(sm, reason);
+		return;
+	}
+	if (permit_busy()) {
+		sm->p25_pre_quiet_ms = 0;
+		return;
+	}
+	if (sm->p25_pre_quiet_ms == 0) {
+		sm->p25_pre_quiet_ms = now_ms != 0 ? now_ms : 1;
+		return;
+	}
+	if (now_ms - sm->p25_pre_quiet_ms < P25_PREKEY_QUIET_MS)
+		return;
+	sm->p25_pre_ms = 0;
+	end_reception(sm, now_ms);
+	air_key(sm, now_ms, sm->view.ch.tx_hz);
+}
+#endif
 
 // The settings sent while it transmitted (RREQ_P25_SET, RREQ_NXDN_SET, RREQ_YSF_SET): the engine takes them now
 static void air_apply(radio_sm_t *sm)
@@ -7713,6 +7776,20 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 		}
 #endif
 		if (!sm->air_tx) {
+#if CONFIG_P25 && CONFIG_SIG_TONES
+			if (p25_start_local(sm)) {
+				uint8_t why = air_key_reason(&radio_p25_air);
+				if (why != TXDENY_NONE) {
+					deny(sm, why);
+					return;
+				}
+				sm->p25_pre_ms = now_ms != 0 ? now_ms : 1;
+				sm->p25_pre_quiet_ms = 0;
+				sig_local(sm, SIG_EV_BEGIN);
+				changed(sm);
+				return;
+			}
+#endif
 			air_key(sm, now_ms, sm->view.ch.tx_hz);
 		}		// else the last transmission is still ending: air_tick keys again once it is done
 		return;
@@ -7818,6 +7895,13 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 #endif
 	sm->ptt = false;
 	activity(sm, now_ms);
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	if (sm->p25_pre_ms != 0) {
+		sm->p25_pre_ms = 0;	// released before any RF was sent
+		changed(sm);
+		return;
+	}
+#endif
 #if CONFIG_SIG_TONES
 	if (sm->fm_pre_ms != 0) {
 		sm->fm_pre_ms = 0;	// let go before it keyed: nothing went on air, so no end tone
@@ -10274,6 +10358,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		aprs_rf_abort(sm, now_ms);	// the user does something: an APRS transmission gives way
 	}
 	bool busy = sm->view.state == RS_TX || sm->hotspot;	// no retuning while transmitting or a hotspot
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	busy = busy || sm->p25_pre_ms != 0;
+#endif
 #if CONFIG_AIR_RAW
 	busy = busy || sm->air_bench;				// ... or while the air interface bench has the modem
 #endif
@@ -11075,6 +11162,10 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		return;		// the state follows the repeater (sfr_rpt_tick)
 	}
 #endif
+#endif
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	if (sm->p25_pre_ms != 0)
+		p25_prekey_poll(sm, now_ms);
 #endif
 #if CONFIG_AIR
 	if (air_running() || air_mode(sm->view.ch.mode)) {

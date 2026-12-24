@@ -247,7 +247,11 @@ pick where the tone sounds, and you build the tone yourself, step by step.
 original radio-style sounds are speaker-only and apply to FM and DMR. Selecting a preset replaces the entire
 start chain and both start outputs, but leaves end and idle tones unchanged. Default restores the original
 DMR talk permit and no FM start tone; Off silences both. If you edit the chain or outputs, the row reads Custom.
-The APX-style and XTS-style sounds are not exact Motorola tones. P25 is not affected by this setting.
+The APX-style and XTS-style sounds are not exact Motorola tones. On conventional P25 Phase 1 simplex
+channels (equal receive and transmit frequencies), the FM Start tone Speaker setting also plays
+the selected chain locally before key-up. Default, Off and a channel with no-beep skip the cue.
+Hold PTT and wait for the transmit indicator before speaking. This is not a network grant.
+Split-frequency, trunked P25, Phase 2, NXDN and YSF are unchanged.
 
 **Where it sounds** (DMR start tone, DMR end tone, DMR idle tone, FM start tone, FM end tone, FM idle tone):
 

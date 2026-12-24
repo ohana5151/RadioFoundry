@@ -752,7 +752,14 @@ edits the three chains in `settings_t` (the `sig-chain` screen, [ui.md](ui.md) 2
 record with Default (both outputs default, no steps), APX-style or XTS-style (both outputs speaker only, original
 190 ms and 160 ms patterns), or Off (both outputs off, no steps). These are original sounds, not vendor samples.
 The preset name is derived from the existing record; changes to the steps or outputs show Custom. No setting
-bytes or new codeplug keys are added. P25, NXDN and YSF are not covered by these start presets.
+bytes or new codeplug keys are added. Conventional P25 Phase 1 simplex (equal receive and transmit
+frequencies) uses the FM start chain only when its output is Speaker: the radio checks transmit
+permissions and provider readiness, plays the local cue before preparing the air transmission,
+then waits for the speaker queue to drain and a 60 ms quiet guard before keying. PTT must stay
+held; release or retune cancels the pending key-up, and a queue still busy at 1500 ms refuses TX.
+The existing checks are repeated before keying. Default, Off, no-beep channels, split-frequency
+P25, trunked P25, Phase 2, NXDN and YSF retain their existing behavior. This cue is not a network
+grant. Only the start chain is used; no P25 end or idle signaling is added.
 
 The three events are also keys of the codeplug's settings area (0x0007-0x0009, [codeplug-settings.md](codeplug-settings.md)
 3.3): the outputs and the chain of an event, as one record. A key that is present holds over the radio's own copy, and a

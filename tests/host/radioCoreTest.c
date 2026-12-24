@@ -10578,6 +10578,119 @@ static void test_p25_no_codec(void)
 }
 #endif
 
+#if CONFIG_SIG_TONES && CONFIG_IMBE
+static void p25_preset_setup(sig_preset_t preset)
+{
+	radio_p25_end();	// close the previous case before resetting its simulated audio
+	kv_sig_len[SIG_EV_BEGIN] = kv_sig_len[SIG_EV_END] = kv_sig_len[SIG_EV_IDLE] = -1;
+	kv_held = false;
+	cp_foreign = false;
+	setup_codeplug_p25();
+	start();
+	p25_defaults();
+	req(RREQ_ZONE_POS, 2);
+	aud.feed = true;
+	CHECK(ui_svc_setting_set(UI_SET_SIG_START_PRESET, preset));
+	storage_job_poll();
+	run(100);
+	beep_reset_stats();
+}
+
+static bool p25_pending_forever(void) { return true; }
+
+static void test_p25_start_presets(void)
+{
+	beep_stats_t bs;
+	for (int p = SIG_PRESET_APX; p <= SIG_PRESET_XTS; p++) {
+		p25_preset_setup((sig_preset_t)p);
+		req(RREQ_PTT, 1);
+		CHECK(sm.p25_pre_ms != 0 && !hw.keyed && !fair[0].on && fair[0].qn == 0);
+		req(RREQ_CH_STEP, 1);
+		CHECK(sm.view.channel_number == 3);
+		run(100);
+		CHECK(!hw.keyed && !fair[0].on && fair[0].qn == 0);
+		run(600);
+		CHECK(sm.view.state == RS_TX && hw.keyed && fair[0].on && sm.p25_pre_ms == 0);
+		beep_get_stats(&bs);
+		CHECK(bs.last == BEEP_CUSTOM && bs.blocks > 0 && bs.played == 1);
+		req(RREQ_PTT, 0);
+		run(500);
+		CHECK(!hw.keyed && fair[0].keyed_violations == 0);
+	}
+
+	// Releasing PTT during the sound must not key or start an air session.
+	p25_preset_setup(SIG_PRESET_APX);
+	req(RREQ_PTT, 1);
+	run(50);
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(sm.p25_pre_ms == 0 && !hw.keyed && hw.tx_calls == 0 && fair[0].begins == 0);
+
+	// A transmit restriction that changes during the hold must still be enforced.
+	req(RREQ_PTT, 1);
+	sm.set.tx_inhibit = true;
+	run(100);
+	CHECK(sm.p25_pre_ms == 0 && sm.view.tx_deny == TXDENY_INHIBIT && hw.tx_calls == 0);
+	req(RREQ_PTT, 0);
+	sm.set.tx_inhibit = false;
+	run(500);
+
+	// A stuck speaker queue must never cause a key-up.
+	p25_preset_setup(SIG_PRESET_APX);
+	hal_audio_t blocked = fake_audio;
+	blocked.spk_pending = p25_pending_forever;
+	board.audio = &blocked;
+	req(RREQ_PTT, 1);
+	run(1600);
+	CHECK(sm.p25_pre_ms == 0 && !hw.keyed && hw.tx_calls == 0 && fair[0].begins == 0 &&
+	      sm.view.tx_deny == TXDENY_REFUSED);
+	board.audio = &fake_audio;
+	req(RREQ_PTT, 0);
+	run(500);
+
+	// A no-beep channel skips the local cue. It may still transmit normally.
+	sm.view.ch.no_beep = true;
+	beep_reset_stats();
+	req(RREQ_PTT, 1);
+	CHECK(sm.p25_pre_ms == 0 && hw.keyed && fair[0].on);
+	beep_get_stats(&bs);
+	CHECK(bs.last != BEEP_CUSTOM);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(!hw.keyed);
+
+	// Split frequency, Default and Off use the existing immediate P25 start path.
+	for (int p = SIG_PRESET_DEFAULT; p <= SIG_PRESET_OFF; p += SIG_PRESET_OFF) {
+		p25_preset_setup((sig_preset_t)p);
+		req(RREQ_PTT, 1);
+		CHECK(sm.p25_pre_ms == 0 && hw.keyed);
+		req(RREQ_PTT, 0);
+		run(500);
+		CHECK(!hw.keyed);
+	}
+	p25_preset_setup(SIG_PRESET_APX);
+	sm.view.ch.tx_hz += 12500;
+	req(RREQ_PTT, 1);
+	CHECK(sm.p25_pre_ms == 0 && hw.keyed);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(!hw.keyed);
+
+	// Receive-only channels never announce permission or key.
+	p25_preset_setup(SIG_PRESET_XTS);
+	sm.view.ch.rx_only = true;
+	req(RREQ_PTT, 1);
+	beep_get_stats(&bs);
+	CHECK(sm.p25_pre_ms == 0 && !hw.keyed && sm.view.tx_deny == TXDENY_RX_ONLY &&
+	      bs.last != BEEP_CUSTOM);
+	req(RREQ_PTT, 0);
+	run(500);
+	aud.feed = false;
+	radio_p25_end();
+	kv_sig_len[SIG_EV_BEGIN] = -1;
+}
+#endif
+
 static void test_p25(void)
 {
 #if CONFIG_P25_TRUNK
@@ -15818,6 +15931,9 @@ int main(void)
 	test_volume_step_of();
 #if CONFIG_SIG_TONES
 	test_start_presets();
+#if CONFIG_P25 && CONFIG_IMBE
+	test_p25_start_presets();
+#endif
 #endif
 	CHECK(rekeys == 0);	// every keying in every test above was ended before the next
 	printf("# radioCoreTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
