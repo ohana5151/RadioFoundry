@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Copyright (c) 2026 Tactical Slate project contributors
 // The radio core's state machine (core/radio/radio_sm.c) against a fake board and a fake codeplug
 #include "input/input.h"
@@ -15578,6 +15579,37 @@ static void test_air_retry(uint8_t mode)
 }
 #endif
 
+#if CONFIG_SIG_TONES
+static void test_start_presets(void)
+{
+	kv_sig_len[SIG_EV_BEGIN] = kv_sig_len[SIG_EV_END] = kv_sig_len[SIG_EV_IDLE] = -1;
+	kv_held = false;
+	cp_foreign = false;
+	dmr_start(true);
+	CHECK(ui_svc_setting_set(UI_SET_SIG_STEP, UI_SIG_STEP(SIG_EV_END, 1, 1570, 40)));
+	storage_job_poll();
+	run(20);
+	// Presets write the same start event key and leave the end and idle events alone.
+	CHECK(!ui_svc_setting_set(UI_SET_SIG_START_PRESET, SIG_PRESET_CUSTOM));
+	CHECK(ui_svc_setting_set(UI_SET_SIG_START_PRESET, SIG_PRESET_APX));
+	storage_job_poll();
+	run(20);
+	CHECK(ui_svc_setting_get(UI_SET_SIG_START_PRESET) == SIG_PRESET_APX &&
+	      kv_sig_len[SIG_EV_BEGIN] == SIG_REC_LEN && kv_sig[SIG_EV_BEGIN][0] == SIG_OUT_LOCAL &&
+	      kv_sig[SIG_EV_BEGIN][1] == SIG_OUT_LOCAL && sm.set.sig_hz[SIG_EV_BEGIN][0] == 1150 &&
+	      sm.set.sig_hz[SIG_EV_END][1] == 1570);
+	CHECK(ui_svc_setting_set(UI_SET_SIG_START_PRESET, SIG_PRESET_XTS));
+	storage_job_poll();
+	run(20);
+	CHECK(ui_svc_setting_get(UI_SET_SIG_START_PRESET) == SIG_PRESET_XTS);
+	CHECK(ui_svc_setting_set(UI_SET_SIG_START_PRESET, SIG_PRESET_DEFAULT));
+	storage_job_poll();
+	run(20);
+	CHECK(ui_svc_setting_get(UI_SET_SIG_START_PRESET) == SIG_PRESET_DEFAULT);
+	kv_sig_len[SIG_EV_BEGIN] = kv_sig_len[SIG_EV_END] = -1;
+}
+#endif
+
 int main(void)
 {
 #if FAKE_MODEM_VOICE
@@ -15784,6 +15816,9 @@ int main(void)
 	test_detour();
 #endif
 	test_volume_step_of();
+#if CONFIG_SIG_TONES
+	test_start_presets();
+#endif
 	CHECK(rekeys == 0);	// every keying in every test above was ended before the next
 	printf("# radioCoreTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures != 0;

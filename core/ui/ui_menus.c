@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Copyright (c) 2026 Tactical Slate project contributors
 // The list screens and the screen table (information-architecture.md 4, 6, 8): the Hub with its six destinations,
 // actions on a station, Contacts, Messages, Recent, Channels, Tools, Settings grouped by intent, the talk target
@@ -7109,6 +7110,11 @@ static const set_item_t s_sound[] = {
 #if CONFIG_SIG_TONES
 // Settings > Signaling tones: where each event sounds, then a row per event that opens its chain's steps (SCR_SIG_CHAIN:
 // a step is a frequency and a length; a step of 0 ms ends the chain and no step is the event's standard sound)
+static const int16_t v_sigpreset[] = { SIG_PRESET_DEFAULT, SIG_PRESET_APX, SIG_PRESET_XTS, SIG_PRESET_OFF };
+static const tr_id_t n_sigpreset[] = {
+	TRN(VALUE_DEFAULT, "Default"), TRN(SIG_VALUE_APX_STYLE, "APX-style"),
+	TRN(SIG_VALUE_XTS_STYLE, "XTS-style"), TRN(VALUE_OFF, "Off")
+};
 static const set_item_t s_sigtones[] = {
 #if CONFIG_DMR
 	LIST(TRN(SIG_ROW_DMR_START_TONE, "DMR start tone"), "talk permit roger signaling", UI_SET_SIG_DMR + SIG_EV_BEGIN, v_sigout, n_sigout),
@@ -7129,6 +7135,7 @@ static const set_item_t s_sigtones[] = {
 	ACTION(TRN(SIG_ROW_START_STEPS, "Start steps"), "signaling chain frequency length pitch", SA_SIG_BEGIN),
 	ACTION(TRN(SIG_ROW_END_STEPS, "End steps"), "signaling chain frequency length pitch roger", SA_SIG_END),
 	ACTION(TRN(SIG_ROW_IDLE_STEPS, "Idle steps"), "signaling chain frequency length pitch channel free", SA_SIG_IDLE),
+	LIST(TRN(SIG_ROW_START_PRESET, "Start preset"), "talk permit Motorola APX XTS local", UI_SET_SIG_START_PRESET, v_sigpreset, n_sigpreset),
 };
 #endif
 static const set_item_t s_display[] = {
@@ -7766,6 +7773,12 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
 				return;
 			}
 		}
+#if CONFIG_SIG_TONES
+		if (s->id == UI_SET_SIG_START_PRESET && v == SIG_PRESET_CUSTOM) {
+			sb_str(&b, TR(SIG_VALUE_CUSTOM, "Custom"));
+			break;
+		}
+#endif
 		sb_i32(&b, v);
 		break;
 	case ST_NUMBER:
@@ -7830,6 +7843,7 @@ static const char *set_why_not(const set_item_t *s)
 	case UI_SET_SIG_DMR ... UI_SET_SIG_DMR_LAST:
 		return CONFIG_DMR && CONFIG_BEEP ? NULL : CONFIG_BEEP ? TR(WHY_DMR_NOT_IN_BUILD, "DMR: not in this build") :
 			TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build");
+	case UI_SET_SIG_START_PRESET:
 	case UI_SET_SIG_FM ... UI_SET_SIG_FM_LAST:
 		return CONFIG_BEEP ? NULL : TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build");
 	case UI_SET_SCAN_TONE:

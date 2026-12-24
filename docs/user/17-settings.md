@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Tactical Light project contributors -->
 
 # Settings
 
@@ -241,6 +242,12 @@ When the keys lock by themselves and what still works while they are locked ([Ke
 **Settings > Signaling tones** has three events, each with its own tone: the **start** of your transmission, its **end**,
 and the **idle** moment when a reception ends and the channel is free again. DMR and FM are set separately. For each you
 pick where the tone sounds, and you build the tone yourself, step by step.
+
+**Start preset** at the bottom of the group cycles through Default, APX-style, XTS-style and Off. The two
+original radio-style sounds are speaker-only and apply to FM and DMR. Selecting a preset replaces the entire
+start chain and both start outputs, but leaves end and idle tones unchanged. Default restores the original
+DMR talk permit and no FM start tone; Off silences both. If you edit the chain or outputs, the row reads Custom.
+The APX-style and XTS-style sounds are not exact Motorola tones. P25 is not affected by this setting.
 
 **Where it sounds** (DMR start tone, DMR end tone, DMR idle tone, FM start tone, FM end tone, FM idle tone):
 

@@ -4315,6 +4315,16 @@ msgid "Hand mic speaker"
 msgstr "麦克风扬声器"
 
 #: core/ui/ui_menus.c
+msgctxt "SIG_VALUE_APX_STYLE"
+msgid "APX-style"
+msgstr "APX 风格"
+
+#: core/ui/ui_menus.c
+msgctxt "SIG_VALUE_XTS_STYLE"
+msgid "XTS-style"
+msgstr "XTS 风格"
+
+#: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"
 msgid "DMR start tone"
 msgstr "DMR 起始音"
@@ -4358,6 +4368,11 @@ msgstr "结束步骤"
 msgctxt "SIG_ROW_IDLE_STEPS"
 msgid "Idle steps"
 msgstr "空闲步骤"
+
+#: core/ui/ui_menus.c
+msgctxt "SIG_ROW_START_PRESET"
+msgid "Start preset"
+msgstr "起始预设"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_BRIGHTNESS"
@@ -4788,6 +4803,11 @@ msgstr " 步"
 msgctxt "SIG_UNIT_STEPS"
 msgid " steps"
 msgstr " 步"
+
+#: core/ui/ui_menus.c
+msgctxt "SIG_VALUE_CUSTOM"
+msgid "Custom"
+msgstr "自定义"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_WHY_NO_BLUETOOTH_MODULE"

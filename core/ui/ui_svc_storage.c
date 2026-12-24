@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Copyright (c) 2026 Tactical Slate project contributors
 // The ui_svc.h calls storage-cps answers (docs/spec/settings-store.md, core/codeplug editing):
 //   - settings: each UI setting is read from where it is kept across power cycles. The radio core's own settings
@@ -211,6 +212,12 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
 		radio_get_settings(&rs);
 		return id == UI_SET_TALK_PERMIT ? rs.talk_permit : rs.scan_beep;
 #if CONFIG_SIG_TONES
+	case UI_SET_SIG_START_PRESET: {
+		sig_rec_t r;
+		radio_get_settings(&rs);
+		radio_sig_get(&rs, SIG_EV_BEGIN, &r);
+		return sig_start_preset_get(&r);
+	}
 	case UI_SET_SIG_DMR ... UI_SET_SIG_DMR_LAST:
 		radio_get_settings(&rs);
 		return rs.sig_dmr[id - UI_SET_SIG_DMR];
@@ -476,6 +483,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_TALK_PERMIT:
 	case UI_SET_SCAN_TONE:
 #if !CONFIG_SIG_TONES
+	case UI_SET_SIG_START_PRESET:
 	case UI_SET_SIG_DMR ... UI_SET_SIG_STEP:	// nothing to set in this build (the menu has no row)
 #endif
 #if CONFIG_SFR
@@ -737,6 +745,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		return data_id_post(data_row_key(id), (uint32_t)value);
 #endif
 #if CONFIG_SIG_TONES
+	case UI_SET_SIG_START_PRESET:
 	case UI_SET_SIG_DMR ... UI_SET_SIG_STEP:
 		return sig_post(id, value);
 #endif
@@ -1110,7 +1119,9 @@ static bool tone_post(uint16_t key, bool on)
 static sig_event_t sig_event_of(uint8_t id, int32_t value)
 {
 	unsigned ev = SIG_EV_COUNT;
-	if (id >= UI_SET_SIG_DMR && id <= UI_SET_SIG_DMR_LAST)
+	if (id == UI_SET_SIG_START_PRESET && value >= SIG_PRESET_DEFAULT && value <= SIG_PRESET_OFF)
+		ev = SIG_EV_BEGIN;
+	else if (id >= UI_SET_SIG_DMR && id <= UI_SET_SIG_DMR_LAST)
 		ev = id - UI_SET_SIG_DMR;
 	else if (id >= UI_SET_SIG_FM && id <= UI_SET_SIG_FM_LAST)
 		ev = id - UI_SET_SIG_FM;
@@ -1127,7 +1138,9 @@ static sig_event_t sig_event_of(uint8_t id, int32_t value)
 static void sig_change(sig_rec_t *r, uint8_t id, int32_t value)
 {
 	uint32_t x = (uint32_t)value;
-	if (id >= UI_SET_SIG_DMR && id <= UI_SET_SIG_DMR_LAST) {
+	if (id == UI_SET_SIG_START_PRESET) {
+		sig_start_preset(r, value);
+	} else if (id >= UI_SET_SIG_DMR && id <= UI_SET_SIG_DMR_LAST) {
 		r->dmr = (uint8_t)(x > 255u ? 255u : x);
 	} else if (id >= UI_SET_SIG_FM && id <= UI_SET_SIG_FM_LAST) {
 		r->fm = (uint8_t)(x > 255u ? 255u : x);

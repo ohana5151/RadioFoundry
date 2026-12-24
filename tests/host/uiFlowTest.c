@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Copyright (c) 2026 Tactical Slate project contributors
 // The automated UI checks of docs/ux/usability-tests.md 2, in the host simulator:
 // - press budgets: each task flow of docs/ux/task-flows.md as a script on the reference key maps, at most its budget
@@ -1053,6 +1054,10 @@ static const flow_t flows[] = {
 	// OK, the length, OK; a value off the 10 steps or past the range is refused with what fits
 	{ "S signaling tones group opens", "", "ok 7 up up ok down down down down down down",
 	  "screen=group shows=Start_steps", 11, false },
+	{ "S start preset APX style", "", "ok 7 up up ok down down down down down down down down down ok",
+	  "screen=group shows=APX-style", 15, false },
+	{ "S start preset XTS style", "", "ok 7 up up ok down down down down down down down down down ok ok",
+	  "screen=group shows=XTS-style", 16, false },
 	// An action row's id is a number of its own: with Mic AGC on, "Idle steps" (id 13) must not show Mic gain's "AGC"
 	{ "S signaling tones with Mic AGC on: no AGC on the steps rows", "ok 7 3 down down down down down ok back back back back",
 	  "ok 7 up up ok down down down down down down down down", "screen=group shows=Idle_steps hides=AGC", 14, false },

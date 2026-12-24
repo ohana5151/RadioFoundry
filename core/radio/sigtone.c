@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Signaling tones (sigtone.h)
 #include <string.h>
 #include "radio/sigtone.h"
@@ -14,6 +15,49 @@
 // Pitches follow the beeps' (beep.c): a sequence reads as the same family of sounds
 static const beep_seg_t s_permit[] = { { 1600, 50 }, { 0, 40 }, { 1600, 50 } };
 static const beep_seg_t s_end[] = { { 1200, 50 }, { 0, 30 }, { 900, 70 } };
+
+// Original short alert patterns inspired by the two radio families, not recordings or exact vendor tones.
+// Both fit the DMR pre-key hold, including a short audio lead-in.
+static const sig_rec_t start_apx = {
+	SIG_OUT_LOCAL, SIG_OUT_LOCAL, { 1150, 0, 1450, 0, 1750 }, { 5, 2, 5, 2, 5 }
+};
+static const sig_rec_t start_xts = {
+	SIG_OUT_LOCAL, SIG_OUT_LOCAL, { 1500, 0, 1500, 0, 1500 }, { 4, 2, 4, 2, 4 }
+};
+
+bool sig_start_preset(sig_rec_t *r, int32_t preset)
+{
+	switch (preset) {
+	case SIG_PRESET_DEFAULT:
+		memset(r, 0, sizeof *r);
+		return true;
+	case SIG_PRESET_APX:
+		*r = start_apx;
+		return true;
+	case SIG_PRESET_XTS:
+		*r = start_xts;
+		return true;
+	case SIG_PRESET_OFF:
+		memset(r, 0, sizeof *r);
+		r->dmr = r->fm = SIG_OUT_OFF;
+		return true;
+	default:
+		return false;
+	}
+}
+
+sig_preset_t sig_start_preset_get(const sig_rec_t *r)
+{
+	sig_rec_t p;
+	for (int32_t i = SIG_PRESET_DEFAULT; i <= SIG_PRESET_OFF; i++) {
+		sig_start_preset(&p, i);
+		if (p.dmr == r->dmr && p.fm == r->fm &&
+		    memcmp(p.hz, r->hz, sizeof p.hz) == 0 &&
+		    memcmp(p.ms10, r->ms10, sizeof p.ms10) == 0)
+			return (sig_preset_t)i;
+	}
+	return SIG_PRESET_CUSTOM;
+}
 
 // The outputs a record may hold: what the menu offers (an end of reception has no air copy), so a value the radio
 // would change reads as absent instead

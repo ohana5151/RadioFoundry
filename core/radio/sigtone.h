@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Signaling tones (docs/spec/radio-features.md 4.3): short tone chains played at the start of a transmission, at
 // its end and when a reception ends, on the speaker, on air, or both, separately for DMR and FM. Up to SIG_STEPS
 // {Hz, ms} steps each, the shape of the Frequency / Period rows of a CPS alert tone page.
@@ -85,6 +86,14 @@ typedef struct {
 	uint16_t hz[SIG_STEPS];
 	uint8_t ms10[SIG_STEPS];		// in SIG_MS_UNIT
 } sig_rec_t;
+// Start presets use the existing event record; no new setting bytes or codeplug keys.
+typedef enum {
+	SIG_PRESET_DEFAULT, SIG_PRESET_APX, SIG_PRESET_XTS, SIG_PRESET_OFF, SIG_PRESET_CUSTOM
+} sig_preset_t;
+// Replace only a start record with a preset. CUSTOM is a readback state, not a writable preset.
+bool sig_start_preset(sig_rec_t *r, int32_t preset);
+sig_preset_t sig_start_preset_get(const sig_rec_t *r);
+
 // A value as read (len bytes, v holds at most SIG_REC_LEN of them) as the event's record: false when the setting
 // can't take it (an output the event doesn't have, a frequency off the SIG_HZ_UNIT grid or over the limit, a step over
 // the length limit), which reads as an

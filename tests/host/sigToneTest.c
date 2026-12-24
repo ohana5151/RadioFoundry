@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Signaling tones (core/radio/sigtone.c): which outputs sound where, the presets, the length cap and the sample
 // generator (length, silence, no samples after the end, the pitch)
 #include <stdio.h>
@@ -159,6 +160,33 @@ static void test_rec(void)
 	CHECK(!sig_rec_decode(c, SIG_REC_LEN, SIG_EV_END, &d));
 }
 
+static void test_presets(void)
+{
+	sig_rec_t r, decoded;
+	uint8_t bytes[SIG_REC_LEN];
+	beep_seg_t chain[SIG_STEPS];
+	for (int32_t i = SIG_PRESET_DEFAULT; i <= SIG_PRESET_OFF; i++) {
+		memset(&r, 0xFF, sizeof r);
+		CHECK(sig_start_preset(&r, i));
+		CHECK(sig_start_preset_get(&r) == (sig_preset_t)i);
+		sig_rec_encode(&r, bytes);
+		CHECK(sig_rec_decode(bytes, SIG_REC_LEN, SIG_EV_BEGIN, &decoded));
+		CHECK(sig_start_preset_get(&decoded) == (sig_preset_t)i);
+		CHECK(!sig_out_air(r.dmr, SIG_EV_BEGIN) && !sig_out_air(r.fm, SIG_EV_BEGIN));
+		if (i == SIG_PRESET_APX || i == SIG_PRESET_XTS) {
+			CHECK(r.dmr == SIG_OUT_LOCAL && r.fm == SIG_OUT_LOCAL);
+			uint8_t n = sig_chain(r.hz, r.ms10, SIG_EV_BEGIN, chain);
+			CHECK(n == 5 && total_ms(chain, n) == (i == SIG_PRESET_APX ? 190u : 160u));
+			CHECK(chain[1].hz == 0 && chain[3].hz == 0);
+			CHECK(chain[0].hz == (i == SIG_PRESET_APX ? 1150 : 1500));
+		}
+	}
+	CHECK(!sig_start_preset(&r, SIG_PRESET_CUSTOM) && !sig_start_preset(&r, -1));
+	CHECK(sig_start_preset_get(&r) == SIG_PRESET_OFF);
+	r.fm = SIG_OUT_LOCAL;
+	CHECK(sig_start_preset_get(&r) == SIG_PRESET_CUSTOM);
+}
+
 static void test_gen(void)
 {
 	static int16_t pcm[8000];
@@ -216,6 +244,7 @@ int main(void)
 	test_out();
 	test_chain();
 	test_rec();
+	test_presets();
 	test_gen();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures != 0;

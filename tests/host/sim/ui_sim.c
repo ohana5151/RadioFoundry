@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Copyright (c) 2026 Tactical Slate project contributors
 // The UI host simulator (ui_sim.h). Everything core/ui needs from the firmware is simulated here: the board
 // descriptor, hal_millis, the radio core (radio_get_view / radio_req_*), the codeplug, the host link and the
@@ -82,6 +83,7 @@
 //   expect:<key>=<value>   check (see check()); value "*" = anything; shows=<text> / hides=<text>: a drawn
 //                          text contains it / none does; markafter=<text> / nomarkafter=<text>: a mark is drawn just right of it / none is;
 //                          centered=<text>: a text that contains it is centered on the screen, to a character cell
+#include "radio/sigtone.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -776,8 +778,27 @@ bool ui_svc_codeplug_answer(uint8_t answer)
 // (ui_svc_storage.c); here they are plain values
 static int32_t sim_late[UI_SET_COUNT - UI_SET_RAM_COUNT];
 
+#if CONFIG_SIG_TONES
+static void sim_start_record(sig_rec_t *r)
+{
+	r->dmr = (uint8_t)sim_late[UI_SET_SIG_DMR - UI_SET_RAM_COUNT];
+	r->fm = (uint8_t)sim_late[UI_SET_SIG_FM - UI_SET_RAM_COUNT];
+	for (unsigned k = 0; k < SIG_STEPS; k++) {
+		r->hz[k] = (uint16_t)sim_late[UI_SET_SIG_HZ + k - UI_SET_RAM_COUNT];
+		r->ms10[k] = (uint8_t)(sim_late[UI_SET_SIG_MS + k - UI_SET_RAM_COUNT] / SIG_MS_UNIT);
+	}
+}
+#endif
+
 int32_t ui_svc_setting_get(uint8_t id)
 {
+#if CONFIG_SIG_TONES
+	if (id == UI_SET_SIG_START_PRESET) {
+		sig_rec_t r;
+		sim_start_record(&r);
+		return sig_start_preset_get(&r);
+	}
+#endif
 	return id >= UI_SET_RAM_COUNT && id < UI_SET_COUNT ? sim_late[id - UI_SET_RAM_COUNT] : ui_svc_ram_get(id);
 }
 
@@ -785,6 +806,20 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 {
 	if (id < UI_SET_RAM_COUNT || id >= UI_SET_COUNT)
 		return ui_svc_ram_set(id, value);
+#if CONFIG_SIG_TONES
+	if (id == UI_SET_SIG_START_PRESET) {
+		sig_rec_t r;
+		if (!sig_start_preset(&r, value))
+			return false;
+		sim_late[UI_SET_SIG_DMR - UI_SET_RAM_COUNT] = r.dmr;
+		sim_late[UI_SET_SIG_FM - UI_SET_RAM_COUNT] = r.fm;
+		for (unsigned k = 0; k < SIG_STEPS; k++) {
+			sim_late[UI_SET_SIG_HZ + k - UI_SET_RAM_COUNT] = r.hz[k];
+			sim_late[UI_SET_SIG_MS + k - UI_SET_RAM_COUNT] = r.ms10[k] * SIG_MS_UNIT;
+		}
+		return true;
+	}
+#endif
 	if (id == UI_SET_SIG_STEP) {	// a whole step: the firmware writes one record, here its two settings
 		uint32_t ev = (uint32_t)value >> 23 & 3u, k = (uint32_t)value >> 19 & 15u;
 		if (ev >= 3 || k >= 10)
@@ -3100,6 +3135,9 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 #endif
 	n_edits = 0;
 	n_ct_edits = 0;
+#if CONFIG_SIG_TONES
+	ui_svc_setting_set(UI_SET_SIG_START_PRESET, SIG_PRESET_DEFAULT);
+#endif
 	sim_late[UI_SET_POS_FIXED_ALT - UI_SET_RAM_COUNT] = POSITION_ALT_NONE;	// no altitude, as a radio starts
 	sim_names_reset();
 	sim_cp_serial = 0;

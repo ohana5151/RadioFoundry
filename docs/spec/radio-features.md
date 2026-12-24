@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Tactical Light project contributors -->
 
 # Everyday radio features
 
@@ -747,8 +748,11 @@ beeps and their Settings > Sound switches (the FM roger beep has none: `roger_be
 `SIG_HZ_MAX`, 3400 Hz, a multiple of `SIG_HZ_UNIT`, 10 Hz) and a length (multiples of 10 ms), the same shape as the Frequency / Period rows of a CPS alert
 tone page. A step of length 0 ends the chain, and the whole chain is cut to `SIG_MAX_MS` (900 ms: on air the call stack holds the over open for three superframes, about 1.08 s). A chain with no step
 is the event's standard sound (the permit beep at the start, the call end beep otherwise). Settings > Signaling tones
-edits the three chains in `settings_t` (the `sig-chain` screen, [ui.md](ui.md) 2): nothing is built in beyond that standard
-sound.
+edits the three chains in `settings_t` (the `sig-chain` screen, [ui.md](ui.md) 2). Start preset replaces the start event's
+record with Default (both outputs default, no steps), APX-style or XTS-style (both outputs speaker only, original
+190 ms and 160 ms patterns), or Off (both outputs off, no steps). These are original sounds, not vendor samples.
+The preset name is derived from the existing record; changes to the steps or outputs show Custom. No setting
+bytes or new codeplug keys are added. P25, NXDN and YSF are not covered by these start presets.
 
 The three events are also keys of the codeplug's settings area (0x0007-0x0009, [codeplug-settings.md](codeplug-settings.md)
 3.3): the outputs and the chain of an event, as one record. A key that is present holds over the radio's own copy, and a
