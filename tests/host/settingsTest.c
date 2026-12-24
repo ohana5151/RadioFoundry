@@ -140,6 +140,7 @@ static void test_settings_basic(void)
 	settings_read(&s);
 	CHECK(s.brightness == 100 && s.squelch == SETTINGS_UNSET8 && s.beeps == 1);
 	CHECK(s.satellite_index == SETTINGS_UNSET8);
+	CHECK(s.rs_scan_tx_delay_ms == 0);
 	CHECK((s.accent & SETTINGS_AUDIO_MASK) == 0);	// noise reduction on, AGC off (a record from before them: also 0)
 	// Zone shares accepted by default, and by a record that stored the old Off (0) or Ask (1); only 2 turns them off
 	CHECK(s.zs_offers == 0 && settings_zs_accept(&s));
@@ -150,6 +151,7 @@ static void test_settings_basic(void)
 
 	settings_t *w = settings_begin();
 	w->vfo_rx_hz = 146520000;
+	w->rs_scan_tx_delay_ms = 1500;
 	w->squelch = 3;
 	strcpy(w->radio_name, "Q0TEST");
 	w->accent = SETTINGS_AUDIO_NO_NOISE_REDUCTION | SETTINGS_AUDIO_AGC | 3u;	// beside a highlight color
@@ -178,6 +180,7 @@ static void test_settings_basic(void)
 	settings_read(&s);
 	CHECK(st.load == SETTINGS_LOADED && st.seq == 2);
 	CHECK(s.vfo_rx_hz == 146520000 && s.squelch == 4 && strcmp(s.radio_name, "Q0TEST") == 0);
+	CHECK(s.rs_scan_tx_delay_ms == 1500);
 	CHECK(s.accent == (SETTINGS_AUDIO_NO_NOISE_REDUCTION | SETTINGS_AUDIO_AGC | 3u));
 
 	// A change undone before the save: nothing written
@@ -1038,7 +1041,7 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, bt_flags), 407 },
 		{ offsetof(settings_t, aes_mi_res), 408 },
 	};
-	CHECK(sizeof(settings_t) == 412);
+	CHECK(sizeof(settings_t) == 416);
 	for (unsigned i = 0; i < sizeof(offs) / sizeof(offs[0]); i++) {
 		if (offs[i].got != offs[i].want) {
 			printf("FAIL settings_t field %u at %zu, layout 1 has it at %zu\n", i, offs[i].got, offs[i].want);

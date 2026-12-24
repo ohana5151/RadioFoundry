@@ -98,3 +98,18 @@ The simulated 240x320 menu screenshot is included at
 docs/ux/screens/240x320/signaling_start_preset.png in the source ZIP. It is
 not a picture of a physical radio. The source change does not alter the
 Tactical Light palette or theme preference.
+
+
+## Optional scan resume after PTT (follow-up to 378c02b3)
+
+Settings > Talk & listen > Scan after TX: Off (default), 0.5, 1, 1.5, 2, 3 or 5 seconds.
+Zone scan only: PTT retains the original talk-back behavior and temporarily pauses scanning.
+The radio waits for the actual transmission tail and a quiet interval before scanning again.
+Incoming calls reset the quiet timer. Back, Scan stop or manual tuning cancels the restart.
+Nuisance skips remain active. VFO scan, dual watch, display theme, and codeplug layout are unchanged.
+The setting is appended to the existing two-page settings record; older records default to Off.
+
+Use a separate branch from the verified P25 simplex commit 378c02b3.
+Host tests exercise FM, DMR and P25 paths; actual RF hardware timing and upgrade/rollback
+behavior need confirmation on a DM32 RF-A. Use the existing GitHub release workflow for
+the DM32 Full firmware and keep the previously verified firmware and a full radio backup.

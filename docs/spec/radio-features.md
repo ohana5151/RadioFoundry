@@ -32,6 +32,7 @@ quick changes therefore never reads back a value from before its own last change
 | `scan_resume` | carrier | time (move on after `scan_hold_s` on a signal, or when it ends), carrier (move on `scan_delay_ms` after it ends), stop (the scan ends on the first signal) |
 | `scan_hold_s` | 5 | time mode's hold |
 | `scan_delay_ms` | 2000 | wait after a signal ends before moving on (a pause between overs) |
+| `scan_tx_delay_ms` | 0 (off) | optional zone scan restart after local PTT and the RF tail, after 500–5000 ms of quiet; received replies reset the wait |
 | `scan_dwell_ms` | the board's dwell (150) | stored and shown only: the scan uses its board's dwell (`RADIO_SCAN_DWELL_MS`, below), so a board's measured value reaches radios whose settings were saved before it |
 | `scan_priority` | off | zone scan: the start channel again after every 2 others |
 | `scan_beep` | off | a short beep when the scan stops on a signal |
@@ -109,7 +110,7 @@ up again if the signal comes back. MONITOR held pauses the scan (`paused`).
 
 Stopping: STOP stays where the scan is. CANCEL goes back to the starting channel or frequency. PTT on a held signal
 stops there and talks back on it; PTT while still searching goes back to the start channel and transmits there. A
-channel, zone, VFO or frequency change by the user ends the scan where the user put it. **Nuisance delete** skips
+channel, zone, VFO or frequency change by the user ends the scan where the user put it. With Scan after TX enabled, a zone scan instead pauses for local PTT, retains nuisance skips and resumes after the configured quiet interval following RF unkeying. A received call restarts the wait; STOP and manual tuning cancel it. VFO scans and dual watch retain their existing rules. **Nuisance delete** skips
 the current channel (VFO: frequency, up to 8) until the scan ends, and moves on (not in dual watch). A scan starts
 only when there is another channel to go to; it does not run in hotspot mode or while transmitting.
 

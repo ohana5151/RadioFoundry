@@ -1492,6 +1492,41 @@ static void test_scan_board_dwell(void)
 	req(RREQ_SCAN, RSCAN_STOP);
 }
 
+static void test_scan_after_tx(void)
+{
+	start();
+	radio_settings_t s = sm.set;
+	s.scan_tx_delay_ms = 500;
+	radio_sm_set_settings(&sm, &s, now);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	run(300);
+	CHECK(scan_nuisance_pos(&sm.scan, 4));
+	req(RREQ_PTT, 1);
+	CHECK(sm.scan_tx_pending && sm.view.scan == SCAN_ZONE && sm.scan.kind == SCAN_OFF && hw.tx_hz == 146520000);
+	run(700);
+	CHECK(sm.view.state == RS_TX && sm.scan_tx_pending);
+	req(RREQ_PTT, 0);
+	run(300);
+	CHECK(sm.scan_tx_pending && sm.view.state != RS_TX);
+	signal_on(0, 146520000, 30, no_tone);
+	run(1000);
+	CHECK(sm.scan_tx_pending && sm.view.state != RS_TX);
+	hw.sig[0].hz = 0;
+	run(800);
+	CHECK(!sm.scan_tx_pending && sm.scan.kind == SCAN_ZONE && sm.scan.skipped == 1 && sm.view.state != RS_TX);
+	req(RREQ_PTT, 1);
+	req(RREQ_PTT, 0);
+	req(RREQ_SCAN, RSCAN_STOP);
+	run(1000);
+	CHECK(!sm.scan_tx_pending && sm.view.scan == SCAN_OFF);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	req(RREQ_PTT, 1);
+	req(RREQ_PTT, 0);
+	req(RREQ_ZONE_POS, 4);
+	run(1000);
+	CHECK(!sm.scan_tx_pending && sm.view.scan == SCAN_OFF && sm.view.zone_pos == 4);
+}
+
 static void test_scan_ptt_and_modes(void)
 {
 	start();
@@ -6124,6 +6159,7 @@ int main(void)
 	test_zone_scan();
 	test_scan_board_dwell();
 	test_scan_ptt_and_modes();
+	test_scan_after_tx();
 	test_vfo_scan();
 	test_mixed_scan();
 	test_scan_dmr_mid_call();

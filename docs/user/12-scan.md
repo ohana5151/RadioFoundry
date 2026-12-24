@@ -31,6 +31,8 @@ If dual watch is running, starting a scan stops it. The radio stays on the selec
 - On a signal the scan holds. It moves on 2 s after the signal ends, and stays if the signal comes back.
 - Holding **Monitor** pauses the scan.
 
+**Optional automatic restart after transmitting:** Settings > Talk & listen > Scan after TX. Select Off (default), 0.5, 1, 1.5, 2, 3 or 5 seconds. On a zone scan, PTT still talks on the held channel or returns to the starting channel. After the transmission actually ends, the radio waits for a quiet interval before resuming; incoming replies restart the wait. Back or a manual channel/zone change cancels the restart. Temporary skipped channels stay skipped. VFO scan and dual watch are unchanged.
+
 ## While scanning
 
 | Key | Does |

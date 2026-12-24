@@ -2493,6 +2493,29 @@ static void test_dmr_tx(void)
 	CHECK(sm.view.state == RS_IDLE && hw.tx_off_calls == 2);
 }
 
+#if CONFIG_SCAN
+static void test_dmr_scan_after_tx(void)
+{
+	dmr_start(true);
+	radio_settings_t s = sm.set;
+	s.scan_tx_delay_ms = 500;
+	radio_sm_set_settings(&sm, &s, now);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	req(RREQ_PTT, 1);
+	run(600);
+	CHECK(sm.scan_tx_pending && hw.keyed && sm.view.channel_number == 4);
+	req(RREQ_PTT, 0);
+	for (int i = 0; i < 200 && (hw.keyed || sim.tx_active); i++)
+		run(10);
+	CHECK(sm.scan_tx_pending && !hw.keyed && !sim.tx_active);
+	run(200);
+	CHECK(sm.scan_tx_pending);
+	run(600);
+	CHECK(!sm.scan_tx_pending && sm.view.scan == SCAN_ZONE && !hw.keyed);
+	req(RREQ_SCAN, RSCAN_STOP);
+}
+#endif
+
 // The end of a DMR transmission goes through the board's dmr_tx_end (the glue: the last burst left the receiver on):
 // handled, no tx_off() and no receive set-up, so a reply 30 ms after our terminator is heard; refused, tx_off() as before
 static int tx_end_calls;
@@ -7595,7 +7618,7 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(452);	// the settings records (page 1: 192 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
+	sim_flash_cut_after(456);	// the settings records (page 1: 196 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
 	storage_job_poll();
 	sim_flash_power_on();
 	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);
@@ -10685,6 +10708,26 @@ static void test_p25_start_presets(void)
 	      bs.last != BEEP_CUSTOM);
 	req(RREQ_PTT, 0);
 	run(500);
+#if CONFIG_SCAN
+	p25_preset_setup(SIG_PRESET_APX);
+	radio_settings_t s = sm.set;
+	s.scan_tx_delay_ms = 500;
+	radio_sm_set_settings(&sm, &s, now);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	req(RREQ_PTT, 1);
+	CHECK(sm.scan_tx_pending && !hw.keyed && sm.p25_pre_ms != 0);
+	run(700);
+	CHECK(hw.keyed && sm.scan_tx_pending);
+	req(RREQ_PTT, 0);
+	for (int i = 0; i < 200 && hw.keyed; i++)
+		run(10);
+	CHECK(!hw.keyed && sm.scan_tx_pending);
+	run(200);
+	CHECK(sm.scan_tx_pending);
+	run(600);
+	CHECK(!sm.scan_tx_pending && sm.view.scan == SCAN_ZONE && !hw.keyed);
+	req(RREQ_SCAN, RSCAN_STOP);
+#endif
 	aud.feed = false;
 	radio_p25_end();
 	kv_sig_len[SIG_EV_BEGIN] = -1;
@@ -15785,6 +15828,9 @@ int main(void)
 	test_dmr_rssi_hold();
 	test_fm_rssi_raw();
 	test_dmr_tx();
+#if CONFIG_SCAN
+	test_dmr_scan_after_tx();
+#endif
 	test_dmr_tx_end();
 #if CONFIG_DMR_TRUNK_TX
 	test_t3_at();

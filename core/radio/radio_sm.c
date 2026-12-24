@@ -5292,9 +5292,11 @@ static void rx2_release(radio_sm_t *sm) { (void)sm; }
 static void scan_publish(radio_sm_t *sm)
 {
 	const scan_t *sc = &sm->scan;
-	if (sm->view.scan != sc->kind || sm->view.scan_phase != sc->phase || sm->view.scan_skipped != sc->skipped) {
-		sm->view.scan = sc->kind;
-		sm->view.scan_phase = sc->phase;
+	uint8_t kind = sm->scan_tx_pending ? SCAN_ZONE : sc->kind;
+	uint8_t phase = sm->scan_tx_pending ? SCAN_PH_PAUSED : sc->phase;
+	if (sm->view.scan != kind || sm->view.scan_phase != phase || sm->view.scan_skipped != sc->skipped) {
+		sm->view.scan = kind;
+		sm->view.scan_phase = phase;
 		sm->view.scan_skipped = sc->skipped;
 		sm->view.scan_probes = (uint16_t)sc->probes;	// with the phase changes, not a change of their own
 		sm->view.scan_synced = (uint16_t)sc->stats_synced;
@@ -5306,6 +5308,11 @@ static void scan_publish(radio_sm_t *sm)
 static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 {
 	scan_t *sc = &sm->scan;
+	if (sm->scan_tx_pending) {
+		sm->scan_tx_pending = false;
+		scan_end(sc);
+		scan_publish(sm);
+	}
 	if (!scan_on(sc)) {
 		return;
 	}
@@ -5493,7 +5500,7 @@ static void scan_config(const radio_sm_t *sm, uint8_t kind, scan_cfg_t *cfg)
 static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi_hz, uint32_t now_ms)
 {
 	scan_t *sc = &sm->scan;
-	if (scan_on(sc)) {
+	if (scan_on(sc) || sm->scan_tx_pending) {
 		scan_stop(sm, false, now_ms);
 	}
 	if (kind == SCAN_VFO) {
@@ -5548,6 +5555,68 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 	}
 	activity(sm, now_ms);
 	scan_step(sm, now_ms);
+}
+
+// PTT keeps the scan's origin and nuisance list, but the normal stopped-scan transmit path owns the radio.
+static void scan_tx_pause(radio_sm_t *sm, bool cancel, uint32_t now_ms)
+{
+	scan_t *sc = &sm->scan;
+	uint8_t skip[sizeof(sc->skip)], skipped = sc->skipped;
+	memcpy(skip, sc->skip, sizeof(skip));
+#if CONFIG_DMR
+	bool hear_all = sm->scan_hear_all;
+#endif
+	scan_stop(sm, cancel, now_ms);
+	memcpy(sc->skip, skip, sizeof(skip));
+	sc->skipped = skipped;
+#if CONFIG_DMR
+	sm->scan_hear_all = hear_all;
+#endif
+	sm->scan_tx_pending = true;
+	sm->scan_tx_quiet_ms = 0;
+	scan_publish(sm);
+}
+
+static bool scan_carrier(const radio_sm_t *sm, const radio_status_t *st, uint32_t now_ms);
+
+// Only resume after the actual RF tail, not just PTT release. A reply extends the quiet wait.
+static bool scan_tx_poll(radio_sm_t *sm, const radio_status_t *st, uint32_t now_ms)
+{
+	if (!sm->scan_tx_pending)
+		return false;
+	if (!sm->set.scan_tx_delay_ms || sm->view.vfo || sm->hotspot || BENCH_HELD(sm) || sm->host_audio) {
+		scan_stop(sm, false, now_ms);
+		return false;
+	}
+	bool busy = sm->ptt || sm->view.state == RS_TX || sm->view.state == RS_TX_DENIED || sm->view.monitor;
+#if CONFIG_DMR
+	busy = busy || sm->dmr_keyed || (sm->dmr_running && dmr_tx_phase(dmr_call_view()->phase));
+#endif
+#if CONFIG_AIR
+	busy = busy || sm->air_tx || sm->air_keyed;
+#endif
+	if (sm->view.state == RS_RX && (sm->view.ch.mode != RADIO_MODE_FM ||
+	    sm->view.squelch != 0 || scan_carrier(sm, st, now_ms)))
+		busy = true;
+	if (busy) {
+		sm->scan_tx_quiet_ms = 0;
+		return false;
+	}
+	if (sm->scan_tx_quiet_ms == 0) {
+		sm->scan_tx_quiet_ms = now_ms != 0 ? now_ms : 1;
+		return false;
+	}
+	if (now_ms - sm->scan_tx_quiet_ms < sm->set.scan_tx_delay_ms)
+		return false;
+	sm->scan_tx_pending = false;
+	scan_t *sc = &sm->scan;
+	sc->kind = SCAN_ZONE;
+	scan_config(sm, SCAN_ZONE, &sc->cfg);
+	sc->sweep_pos = sm->view.zone_pos;
+	sm->scan_twin_fm = sm->scan_fm_heard = SCAN_NO_POS;
+	scan_tuned(sc, now_ms);
+	scan_step(sm, now_ms);
+	return true; // this poll's status belongs to the previous channel
 }
 
 // Dual watch on ref[0] and ref[1], ref[sel] selected. Asked again with the same pair: only the selection changes. A
@@ -5977,7 +6046,7 @@ static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms
 		break;
 	}
 	case RSCAN_TOGGLE:
-		if (scan_on(&sm->scan)) {
+		if (scan_on(&sm->scan) || sm->scan_tx_pending) {
 			scan_stop_asked(sm, false, now_ms);
 		} else {
 			scan_start(sm, sm->view.vfo ? SCAN_VFO : SCAN_ZONE, 0, 0, now_ms);
@@ -6173,7 +6242,7 @@ static uint8_t roam_blocked(const radio_sm_t *sm, uint32_t now_ms)
 		return RROAM_BLOCK_MODE;
 	}
 #if CONFIG_SCAN
-	if (scan_on(&sm->scan)) {
+	if (scan_on(&sm->scan) || sm->scan_tx_pending) {
 		return RROAM_BLOCK_SCAN;
 	}
 #endif
@@ -6310,7 +6379,7 @@ static void roam_service(radio_sm_t *sm, int16_t level, uint32_t now_ms)
 			     sm->view.channel_number != sm->roam_channel || (sm->view.vfo && sm->roam_channel != 0);
 		bool scanning = false;
 #if CONFIG_SCAN
-		scanning = scan_on(&sm->scan);
+		scanning = scan_on(&sm->scan) || sm->scan_tx_pending;
 #endif
 		if ((moved || sm->roam_dirty) && !scanning) {
 			if (moved) {
@@ -7706,7 +7775,10 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	if (scan_on(&sm->scan)) {
 		// On a signal: talk back on it. Still searching: back to the start channel
 		bool on_signal = sm->scan.phase == SCAN_PH_HOLD || sm->scan.phase == SCAN_PH_RESUME;
-		scan_stop(sm, !on_signal, now_ms);
+		if (sm->scan.kind == SCAN_ZONE && sm->set.scan_tx_delay_ms != 0)
+			scan_tx_pause(sm, !on_signal, now_ms);
+		else
+			scan_stop(sm, !on_signal, now_ms);
 	}
 #endif
 	sm->ptt = true;
@@ -8730,6 +8802,8 @@ static void persist(radio_sm_t *sm, uint32_t now_ms)
 
 static void clamp_settings(radio_settings_t *s)
 {
+	if (s->scan_tx_delay_ms > 5000 || (s->scan_tx_delay_ms != 0 && s->scan_tx_delay_ms < 500))
+		s->scan_tx_delay_ms = 0;
 #if CONFIG_SIG_TONES
 	for (int i = 0; i < SIG_EV_COUNT; i++) {
 		s->sig_dmr[i] = sig_out_clean(s->sig_dmr[i], (sig_event_t)i);
@@ -8851,6 +8925,7 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 	s->key_beep = (st->rs_flags & SETTINGS_RS_KEY_BEEP) != 0;
 	s->talk_permit = (st->rs_flags & SETTINGS_RS_NO_TALK_PERMIT) == 0;
 	s->scan_resume = st->rs_scan_resume;
+	s->scan_tx_delay_ms = st->rs_scan_tx_delay_ms <= 5000 ? (uint16_t)st->rs_scan_tx_delay_ms : 0;
 	s->scan_hold_s = st->rs_scan_hold_s;
 	s->scan_delay_ms = st->rs_scan_delay_ms;
 	s->scan_dwell_ms = st->rs_scan_dwell_ms;
@@ -8878,6 +8953,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 				 (s->scan_beep ? SETTINGS_RS_SCAN_BEEP : 0) | (s->key_beep ? SETTINGS_RS_KEY_BEEP : 0) |
 				 (s->talk_permit ? 0 : SETTINGS_RS_NO_TALK_PERMIT));
 	st->rs_scan_resume = s->scan_resume;
+	st->rs_scan_tx_delay_ms = s->scan_tx_delay_ms;
 	st->rs_scan_hold_s = s->scan_hold_s;
 	st->rs_scan_delay_ms = s->scan_delay_ms;
 	st->rs_scan_dwell_ms = s->scan_dwell_ms;
@@ -9009,6 +9085,10 @@ static uint32_t zone_sum(const radio_sm_t *sm)
 
 static void reload(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_SCAN
+	if (sm->scan_tx_pending)
+		scan_stop(sm, false, now_ms);
+#endif
 	settings_t *st = &st_copy;
 	roam_cancel(sm, now_ms);	// back to the site the search started from first
 	settings_read(st);
@@ -9773,6 +9853,10 @@ static void vfo_step_size_request(radio_sm_t *sm, const radio_req_t *req, uint32
 
 static void ptt_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 {
+#if CONFIG_SCAN
+	if (sm->scan_tx_pending && req->arg != 0)
+		sm->scan_tx_quiet_ms = 0;
+#endif
 #if CONFIG_SATELLITE_TLE && CONFIG_FM_TX_TONES
 	if (sm->satellite_arm_active) {
 		return;	// Keep the operator-requested arm burst at its full duration
@@ -10380,6 +10464,12 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		vfo_pick = o->vfo && o->pos == sm->vfo_idx ? !sm->vfo_idx : sm->vfo_idx;
 	}
 #endif
+	#if CONFIG_SCAN
+	if (sm->scan_tx_pending && (req->type == RREQ_DUAL || req->type == RREQ_RELOAD ||
+	    req->type == RREQ_POWER_OFF || req->type == RREQ_HS_ENTER || req->type == RREQ_AIR_BENCH ||
+	    req->type == RREQ_RETUNE || req->type == RREQ_CLEAR_TEMP))
+		scan_stop(sm, false, now_ms);
+#endif
 	if ((flags & RQ_RETUNES) != 0) {
 		scan_stop(sm, dual_running(sm), now_ms);	// dual watch: the change starts from the selected one
 	}
@@ -10747,7 +10837,7 @@ static bool save_allowed(const radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 #if CONFIG_SCAN
-	if (scan_on(&sm->scan)) {
+	if (scan_on(&sm->scan) || sm->scan_tx_pending) {
 		return false;
 	}
 #endif
@@ -11116,6 +11206,10 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 #if CONFIG_SCAN
+	if (scan_tx_poll(sm, &st, now_ms)) {
+		outputs(sm);
+		return;
+	}
 	if (scan_on(&sm->scan) && !sm->ptt && sm->view.state != RS_TX && sm->view.state != RS_TX_DENIED && !sm->hotspot) {
 		uint32_t steps = sm->scan.steps;
 		scan_service(sm, &st, now_ms);

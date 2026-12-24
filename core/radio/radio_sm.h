@@ -425,6 +425,8 @@ typedef struct {
 	bool tot_warned;		// the time-out warning sounded for this transmission
 #if CONFIG_SCAN
 	scan_t scan;
+	bool scan_tx_pending;	// the zone scan is paused for PTT, then a reply window
+	uint32_t scan_tx_quiet_ms;	// zero until the transmitter and receiver are idle
 	radio_dual_ref_t dual[2];	// SCAN_DUAL: the two channels
 	uint8_t dual_sel;		// ... the selected one (PTT)
 	uint8_t dual_at;		// ... the one the receiver is on
