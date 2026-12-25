@@ -407,10 +407,25 @@ msgctxt "VFO_TOAST_BACK_TO_CHANNELS"
 msgid "Back to channels"
 msgstr "Torna ai canali"
 
+#: core/ui/ui_app.c
+msgctxt "SCAN_TOAST_PICK_ZONES"
+msgid "Select scan zones first"
+msgstr "Seleziona le zone di scansione"
+
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_SCAN_NOT_IN_BUILD"
 msgid "Scan: not in this build"
 msgstr "Scansione: non in questa build"
+
+#: core/ui/ui_app.c
+msgctxt "SCAN_TOAST_SCANNING_SELECTED_ZONES"
+msgid "Scanning selected zones"
+msgstr "Scansione zone scelte"
+
+#: core/ui/ui_app.c
+msgctxt "SCAN_TOAST_SCANNING_ALL_ZONES"
+msgid "Scanning all zones"
+msgstr "Scansione di tutte le zone"
 
 #: core/ui/ui_app.c
 msgctxt "SCAN_TOAST_STOPPED"
@@ -4193,6 +4208,21 @@ msgid "Channel"
 msgstr "Canale"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_SCAN_CURRENT_ZONE"
+msgid "Current zone"
+msgstr "Zona attuale"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_SCAN_ALL_ZONES"
+msgid "All zones"
+msgstr "Tutte le zone"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_SCAN_SELECTED_ZONES"
+msgid "Selected zones"
+msgstr "Zone scelte"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_MSGFMT_AUTOMATIC"
 msgid "Automatic"
 msgstr "Automatico"
@@ -4496,6 +4526,16 @@ msgstr "Scansione dopo RX"
 msgctxt "SET_LABEL_SCAN_AFTER_TX"
 msgid "Scan after TX"
 msgstr "Scansione dopo TX"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_SCAN_SCOPE"
+msgid "Scan scope"
+msgstr "Ambito scansione"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_SCAN_ZONES"
+msgid "Choose scan zones"
+msgstr "Scegli zone di scansione"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"
@@ -4916,6 +4956,16 @@ msgstr "Nessun fix GPS attuale"
 msgctxt "SET_TOAST_SAVED_AS_YOU_CHANGE"
 msgid "Settings are saved as you change them"
 msgstr "Le impostazioni si salvano al cambio"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_TITLE_SCAN_ZONES"
+msgid "Scan Zones"
+msgstr "Zone di Scansione"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_EMPTY_SCAN_ZONES"
+msgid "No programmed zones"
+msgstr "Nessuna zona programmata"
 
 #: core/ui/ui_menus.c
 msgctxt "RESET_ROW_KEEP"

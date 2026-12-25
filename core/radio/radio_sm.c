@@ -4959,6 +4959,140 @@ static bool scan_usable(uint16_t pos, void *ctx)
 	       scan_listens(&ch, sm->zone.channels[pos]);
 }
 
+#if CONFIG_SCAN_MULTI_ZONE
+// A channel number is its identity across zones. Zero and out-of-range references are never stops.
+static bool multi_marked(const uint8_t *bits, uint16_t n)
+{
+	return n >= 1 && n <= CODEPLUG_CHANNELS_MAX &&
+	       (bits[(n - 1u) / 8u] & (1u << ((n - 1u) % 8u))) != 0;
+}
+
+static void multi_mark(uint8_t *bits, uint16_t n)
+{
+	bits[(n - 1u) / 8u] |= (uint8_t)(1u << ((n - 1u) % 8u));
+}
+
+static bool multi_zone_allowed(const radio_sm_t *sm, uint16_t zi)
+{
+	return !sm->scan_multi_selected || (zi < SETTINGS_SCAN_ZONE_BYTES * 8u &&
+	       (sm->scan_zones[zi / 8u] & (1u << (zi % 8u))) != 0);
+}
+
+static bool multi_usable(const radio_sm_t *sm, uint16_t n, channel_t *ch)
+{
+	return n >= 1 && n <= CODEPLUG_CHANNELS_MAX && !multi_marked(sm->scan_multi_skip, n) &&
+	       channel_read(n, ch) && !ch->scan_skip && scan_listens(ch, n);
+}
+
+// Return to the exact starting zone and channel. A changed or removed reference must never select another channel.
+static bool multi_origin(radio_sm_t *sm, bool scanning, uint32_t now_ms)
+{
+	zone_t buf;
+	const zone_t *z = &sm->zone;
+	if (sm->view.zone_index != sm->scan_origin_zone) {
+		if (!read_zone(sm->scan_origin_zone, &buf))
+			return false;
+		z = &buf;
+	}
+	uint16_t pos = sm->scan.origin_pos, n = sm->scan_origin_channel;
+	if (scanning && !multi_zone_allowed(sm, sm->scan_origin_zone))
+		return false;
+	channel_t ch;
+	if (pos >= z->count || z->channels[pos] != n ||
+	    !(scanning ? multi_usable(sm, n, &ch) : channel_read(n, &ch)))
+		return false;
+	if (sm->view.zone_index != sm->scan_origin_zone || sm->view.zone_pos != pos) {
+		set_zone(sm, sm->scan_origin_zone, z);
+		set_channel(sm, pos, &ch);
+		tune(sm, now_ms);
+	}
+	return true;
+}
+
+// One bounded walk from the last sweep position. Reset the visited bitmap after the origin, so shared channels
+// are not visited twice per sweep. The origin's duplicate references never replace its actual zone/position.
+static bool multi_next(radio_sm_t *sm, uint32_t now_ms)
+{
+	scan_t *sc = &sm->scan;
+	uint16_t zones = codeplug_zone_count();
+	uint16_t from_zone = sm->scan_sweep_zone, from_pos = sm->scan_sweep_pos;
+	if (zones == 0 || from_zone >= zones || sm->scan_origin_zone >= zones)
+		return false;
+	if (sc->cfg.priority && sc->since_priority >= SCAN_PRIORITY_EVERY && multi_origin(sm, true, now_ms)) {
+		sc->since_priority = 0;
+		return true;
+	}
+	bool reset = from_zone == sm->scan_origin_zone && from_pos == sc->origin_pos;
+	for (uint16_t i = 0; i <= zones; i++) {
+		uint16_t zi = (uint16_t)((from_zone + i) % zones);
+		zone_t buf;
+		const zone_t *z = &sm->zone;
+		if (zi != sm->view.zone_index) {
+			if (!read_zone(zi, &buf))
+				continue;
+			z = &buf;
+		}
+		uint16_t first = i == 0 ? (uint16_t)(from_pos + 1u) : 0;
+		uint16_t end = z->count;
+		if (i == zones && end > from_pos + 1u)
+			end = (uint16_t)(from_pos + 1u);
+		for (uint16_t pos = first; pos < end; pos++) {
+			if (reset) {
+				memset(sm->scan_multi_seen, 0, sizeof(sm->scan_multi_seen));
+				reset = false;
+			}
+			bool origin = zi == sm->scan_origin_zone && pos == sc->origin_pos;
+			if (origin)
+				reset = true;
+			uint16_t n = z->channels[pos];
+			channel_t ch;
+			if (!multi_zone_allowed(sm, zi) ||
+			    (n == sm->scan_origin_channel && !origin && multi_zone_allowed(sm, sm->scan_origin_zone)) ||
+			    (origin && sc->cfg.priority) || multi_marked(sm->scan_multi_seen, n) || !multi_usable(sm, n, &ch))
+				continue;
+			if (origin && sc->steps == 0)
+				return false;	// no other usable channel
+			multi_mark(sm->scan_multi_seen, n);
+			sm->scan_sweep_zone = zi;
+			sm->scan_sweep_pos = pos;
+			if (sc->cfg.priority && sc->since_priority < SCAN_PRIORITY_EVERY)
+				sc->since_priority++;
+			set_zone(sm, zi, z);
+			set_channel(sm, pos, &ch);
+			tune(sm, now_ms);
+			return true;
+		}
+	}
+	// With priority on, the origin is outside the ordinary sweep.
+	if (sc->steps != 0 && sc->cfg.priority && multi_origin(sm, true, now_ms)) {
+		sc->since_priority = 0;
+		return true;
+	}
+	return false;
+}
+
+static bool multi_nuisance(radio_sm_t *sm)
+{
+	uint16_t n = sm->view.channel_number;
+	if (n == 0 || n > CODEPLUG_CHANNELS_MAX || multi_marked(sm->scan_multi_skip, n))
+		return false;
+	multi_mark(sm->scan_multi_skip, n);
+	// The existing view counts temporary skips in one byte.
+	if (sm->scan.skipped < UINT8_MAX)
+		sm->scan.skipped++;
+	return true;
+}
+#endif
+
+static bool scan_skipped(const radio_sm_t *sm, uint16_t pos)
+{
+#if CONFIG_SCAN_MULTI_ZONE
+	if (sm->scan_multi_active)
+		return pos >= sm->zone.count || multi_marked(sm->scan_multi_skip, sm->zone.channels[pos]);
+#endif
+	return scan_pos_skipped(&sm->scan, pos);
+}
+
 // Dual watch (SCAN_DUAL): the receiver alternates between two channels, dual[0] and dual[1], skip flags ignored. With
 // CONFIG_DUAL_WATCH each is a channel of any zone or the VFO, and PTT talks on the selected one without ending the
 // watch; without it, two channels of the current zone (the debug link's) and PTT ends it as any scan
@@ -5318,6 +5452,10 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 		return;
 	}
 	uint8_t kind = sc->kind;
+#if CONFIG_SCAN_MULTI_ZONE
+	bool multi = sm->scan_multi_active;
+	sm->scan_multi_active = false;
+#endif
 	if (kind == SCAN_DUAL) {
 		rx2_release(sm);
 		dual_busy_set(sm, 0);
@@ -5337,6 +5475,10 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 				vfo_set_hz(sm, sc->origin_hz);
 				tune(sm, now_ms);
 			}
+#if CONFIG_SCAN_MULTI_ZONE
+		} else if (multi) {
+			multi_origin(sm, false, now_ms);
+#endif
 		} else if (sm->view.zone_pos != sc->origin_pos) {
 			channel_t ch;
 			if (channel_read(sm->zone.channels[sc->origin_pos], &ch)) {
@@ -5376,7 +5518,7 @@ static int scan_twin_pos(const radio_sm_t *sm, uint16_t fm, uint16_t from)
 {
 	for (uint16_t pos = from; pos < sm->zone.count; pos++) {
 		channel_t ch;
-		if (pos == fm || scan_pos_skipped(&sm->scan, pos) || !channel_read(sm->zone.channels[pos], &ch) ||
+		if (pos == fm || scan_skipped(sm, pos) || !channel_read(sm->zone.channels[pos], &ch) ||
 		    ch.scan_skip || ch.rx_hz != sm->view.ch.rx_hz || !scan_listens(&ch, sm->zone.channels[pos])) {
 			continue;
 		}
@@ -5461,6 +5603,13 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 		}
 		vfo_set_hz(sm, hz);
 		tune(sm, now_ms);
+#if CONFIG_SCAN_MULTI_ZONE
+	} else if (sm->scan_multi_active) {
+		if (!multi_next(sm, now_ms)) {
+			scan_stop(sm, false, now_ms);
+			return false;
+		}
+#endif
 	} else {
 		int pos = scan_next_pos(sc, sm->zone.count, scan_usable, sm);
 		channel_t ch;
@@ -5545,6 +5694,24 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 	sc->lo_hz = lo_hz;
 	sc->hi_hz = hi_hz;
 	scan_begin(sc, kind, &cfg, now_ms);
+#if CONFIG_SCAN_MULTI_ZONE
+	sm->scan_multi_active = kind == SCAN_ZONE && sm->set.scan_scope != RADIO_SCAN_SCOPE_CURRENT;
+	if (sm->scan_multi_active) {
+		sm->scan_multi_selected = sm->set.scan_scope == RADIO_SCAN_SCOPE_SELECTED;
+		if (sm->scan_multi_selected) {
+			settings_read(&st_copy);
+			memcpy(sm->scan_zones, st_copy.scan_zones, sizeof(sm->scan_zones));
+		}
+		sm->scan_origin_zone = sm->scan_sweep_zone = sm->view.zone_index;
+		sm->scan_origin_channel = sm->view.channel_number;
+		sm->scan_sweep_pos = sm->view.zone_pos;
+		memset(sm->scan_multi_seen, 0, sizeof(sm->scan_multi_seen));
+		memset(sm->scan_multi_skip, 0, sizeof(sm->scan_multi_skip));
+		activity(sm, now_ms);
+		scan_step(sm, now_ms);	// checks that there is another qualifying channel
+		return;
+	}
+#endif
 	if (kind != SCAN_VFO) {
 		// Nothing to scan when no other channel qualifies
 		scan_t probe = *sc;
@@ -6055,8 +6222,14 @@ static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms
 		break;
 	case RSCAN_NUISANCE:
 		if (scan_on(&sm->scan) && !dual_running(sm)) {	// dual watch: both channels were picked
-			bool ok = sm->scan.kind == SCAN_VFO ? scan_nuisance_hz(&sm->scan, sm->view.ch.rx_hz)
-				: scan_nuisance_pos(&sm->scan, sm->view.zone_pos);
+			bool ok;
+#if CONFIG_SCAN_MULTI_ZONE
+			if (sm->scan_multi_active)
+				ok = multi_nuisance(sm);
+			else
+#endif
+				ok = sm->scan.kind == SCAN_VFO ? scan_nuisance_hz(&sm->scan, sm->view.ch.rx_hz)
+					: scan_nuisance_pos(&sm->scan, sm->view.zone_pos);
 			if (ok) {
 				scan_step(sm, now_ms);
 			}
@@ -7774,6 +7947,15 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	} else
 #endif
 	if (scan_on(&sm->scan)) {
+#if CONFIG_SCAN_MULTI_ZONE
+		// All-zone scanning is for receiving. Leave it on the starting channel before a new PTT can key.
+		if (sm->scan_multi_active) {
+			scan_stop(sm, true, now_ms);
+			sm->ptt = true;
+			deny(sm, TXDENY_RX_ONLY);
+			return;
+		}
+#endif
 		// On a signal: talk back on it. Still searching: back to the start channel
 		bool on_signal = sm->scan.phase == SCAN_PH_HOLD || sm->scan.phase == SCAN_PH_RESUME;
 		if (sm->scan.kind == SCAN_ZONE && sm->set.scan_tx_delay_ms != 0)
@@ -8771,9 +8953,18 @@ static void persist(radio_sm_t *sm, uint32_t now_ms)
 	// Zones moved and not followed yet: the indexes here are the old ones, and the zone write saved the new ones
 	// (zone_settle.c). Checked under the settings lock, so a write can't come between
 	if (z != NULL && !ZONES_MOVED(sm)) {
-		st->zone_index = zone;
-		st->zone_pos = pos;
-		st->channel = pos < z->count ? z->channels[pos] : 0;
+#if CONFIG_SCAN_MULTI_ZONE
+		if (sm->scan_multi_active) {
+			st->zone_index = sm->scan_origin_zone;
+			st->zone_pos = sm->scan.origin_pos;
+			st->channel = sm->scan_origin_channel;
+		} else
+#endif
+		{
+			st->zone_index = zone;
+			st->zone_pos = pos;
+			st->channel = pos < z->count ? z->channels[pos] : 0;
+		}
 	}
 	persist_vfo(sm, st, sm->vfo_idx);
 	if (sm->squelch_save) {
@@ -8803,6 +8994,8 @@ static void persist(radio_sm_t *sm, uint32_t now_ms)
 
 static void clamp_settings(radio_settings_t *s)
 {
+	if (s->scan_scope > RADIO_SCAN_SCOPE_SELECTED)
+		s->scan_scope = RADIO_SCAN_SCOPE_CURRENT;
 	if (s->scan_tx_delay_ms > 10000 || (s->scan_tx_delay_ms != 0 && s->scan_tx_delay_ms < 500))
 		s->scan_tx_delay_ms = 0;
 #if CONFIG_SIG_TONES
@@ -8921,6 +9114,8 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 	s->bcl = st->rs_bcl;
 	s->roger_beep = (st->rs_flags & SETTINGS_RS_ROGER_BEEP) != 0;
 	s->tx_inhibit = (st->rs_flags & SETTINGS_RS_TX_INHIBIT) != 0;
+	s->scan_scope = (st->rs_flags & SETTINGS_RS_SCAN_SELECTED) ? RADIO_SCAN_SCOPE_SELECTED :
+			(st->rs_flags & SETTINGS_RS_SCAN_MULTI_ZONE) ? RADIO_SCAN_SCOPE_ALL : RADIO_SCAN_SCOPE_CURRENT;
 	s->scan_priority = (st->rs_flags & SETTINGS_RS_SCAN_PRIORITY) != 0;
 	s->scan_beep = (st->rs_flags & SETTINGS_RS_SCAN_BEEP) != 0;
 	s->key_beep = (st->rs_flags & SETTINGS_RS_KEY_BEEP) != 0;
@@ -8950,6 +9145,8 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 	st->rs_tot_warn_s = s->tot_warn_s;
 	st->rs_bcl = s->bcl;
 	st->rs_flags = (uint8_t)((s->roger_beep ? SETTINGS_RS_ROGER_BEEP : 0) | (s->tx_inhibit ? SETTINGS_RS_TX_INHIBIT : 0) |
+				 (s->scan_scope == RADIO_SCAN_SCOPE_ALL ? SETTINGS_RS_SCAN_MULTI_ZONE : 0) |
+				 (s->scan_scope == RADIO_SCAN_SCOPE_SELECTED ? SETTINGS_RS_SCAN_SELECTED : 0) |
 				 (s->scan_priority ? SETTINGS_RS_SCAN_PRIORITY : 0) |
 				 (s->scan_beep ? SETTINGS_RS_SCAN_BEEP : 0) | (s->key_beep ? SETTINGS_RS_KEY_BEEP : 0) |
 				 (s->talk_permit ? 0 : SETTINGS_RS_NO_TALK_PERMIT));
@@ -9086,6 +9283,11 @@ static uint32_t zone_sum(const radio_sm_t *sm)
 
 static void reload(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_SCAN_MULTI_ZONE
+	// Any zone may have changed; neither the cursor nor cached channel identities are valid after a reload.
+	if (sm->scan_multi_active)
+		scan_stop(sm, false, now_ms);
+#endif
 #if CONFIG_SCAN
 	if (sm->scan_tx_pending)
 		scan_stop(sm, false, now_ms);
@@ -10385,6 +10587,13 @@ static void ysf_wx_request(radio_sm_t *sm, uint32_t now_ms)
 	} else
 #endif
 	if (scan_on(&sm->scan)) {
+#if CONFIG_SCAN_MULTI_ZONE
+		if (sm->scan_multi_active) {
+			scan_stop(sm, true, now_ms);
+			radio_ysf_wx_disarm();
+			return;
+		}
+#endif
 		bool on_signal = sm->scan.phase == SCAN_PH_HOLD || sm->scan.phase == SCAN_PH_RESUME;
 		scan_stop(sm, !on_signal, now_ms);
 	}

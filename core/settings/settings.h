@@ -24,6 +24,7 @@
 #define SETTINGS_PRIVACY_KEYS	4
 #define SETTINGS_UNSET8		0xFFu	// "not set: the radio's default" in an 8-bit field
 #define SETTINGS_ROAM_ZONE_BYTES	10	// roaming zone bits for zones 0..79
+#define SETTINGS_SCAN_ZONE_BYTES	10	// selected scan zone bits for zones 0..79
 
 // Fields are only ever appended (docs/spec/settings-store.md 3); a record written by an older firmware fills the
 // fields it knows, the rest keep their defaults. Fixed-width members, ordered so there is no padding
@@ -266,6 +267,8 @@ typedef struct {
 	uint32_t aes_mi_res;
 	// Appended in the existing second page; old records read zero (off).
 	uint32_t rs_scan_tx_delay_ms;
+	uint8_t scan_zones[SETTINGS_SCAN_ZONE_BYTES];	// bit z % 8 of byte z / 8: include zone z
+	uint8_t scan_zones_reserved[2];			// keep the settings record aligned
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
@@ -467,6 +470,8 @@ static inline void settings_set_tones_off(settings_t *s, uint8_t off)
 #define SETTINGS_RS_SCAN_PRIORITY	0x04u
 #define SETTINGS_RS_SCAN_BEEP		0x08u
 #define SETTINGS_RS_KEY_BEEP		0x10u
+#define SETTINGS_RS_SCAN_MULTI_ZONE	0x40u	// all programmed zones (the first multi-zone revision)
+#define SETTINGS_RS_SCAN_SELECTED	0x80u	// selected zones (neither bit = current zone)
 #define SETTINGS_RS_NO_TALK_PERMIT	0x20u	// the talk permit tone off (0 = on, as before)
 // settings_t.rpt_beacon (taken with the roam_ fields)
 #define SETTINGS_RPT_BEACON		0x01u	// our repeater roles key an idle beacon

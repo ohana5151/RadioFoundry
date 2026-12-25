@@ -425,6 +425,16 @@ typedef struct {
 	bool tot_warned;		// the time-out warning sounded for this transmission
 #if CONFIG_SCAN
 	scan_t scan;
+#if CONFIG_SCAN_MULTI_ZONE
+	bool scan_multi_active;
+	bool scan_multi_selected;	// selection snapshot, unchanged until the scan is restarted
+	uint8_t scan_zones[SETTINGS_SCAN_ZONE_BYTES];
+	uint16_t scan_origin_zone, scan_origin_channel;
+	uint16_t scan_sweep_zone, scan_sweep_pos;
+	// Channel numbers, not zone positions: a repeated channel is visited once per sweep and skipped in every zone.
+	uint8_t scan_multi_seen[(CODEPLUG_CHANNELS_MAX + 7u) / 8u];
+	uint8_t scan_multi_skip[(CODEPLUG_CHANNELS_MAX + 7u) / 8u];
+#endif
 	bool scan_tx_pending;	// the zone scan is paused for PTT, then a reply window
 	uint32_t scan_tx_quiet_ms;	// zero until the transmitter and receiver are idle
 	radio_dual_ref_t dual[2];	// SCAN_DUAL: the two channels

@@ -140,7 +140,7 @@ static void test_settings_basic(void)
 	settings_read(&s);
 	CHECK(s.brightness == 100 && s.squelch == SETTINGS_UNSET8 && s.beeps == 1);
 	CHECK(s.satellite_index == SETTINGS_UNSET8);
-	CHECK(s.rs_scan_tx_delay_ms == 0);
+	CHECK(s.rs_scan_tx_delay_ms == 0 && s.scan_zones[0] == 0 && s.scan_zones[9] == 0);
 	CHECK((s.accent & SETTINGS_AUDIO_MASK) == 0);	// noise reduction on, AGC off (a record from before them: also 0)
 	// Zone shares accepted by default, and by a record that stored the old Off (0) or Ask (1); only 2 turns them off
 	CHECK(s.zs_offers == 0 && settings_zs_accept(&s));
@@ -152,6 +152,9 @@ static void test_settings_basic(void)
 	settings_t *w = settings_begin();
 	w->vfo_rx_hz = 146520000;
 	w->rs_scan_tx_delay_ms = 1500;
+	w->rs_flags |= SETTINGS_RS_SCAN_SELECTED;
+	w->scan_zones[0] = 0x05;
+	w->scan_zones[8] = 0x08;
 	w->squelch = 3;
 	strcpy(w->radio_name, "Q0TEST");
 	w->accent = SETTINGS_AUDIO_NO_NOISE_REDUCTION | SETTINGS_AUDIO_AGC | 3u;	// beside a highlight color
@@ -180,7 +183,8 @@ static void test_settings_basic(void)
 	settings_read(&s);
 	CHECK(st.load == SETTINGS_LOADED && st.seq == 2);
 	CHECK(s.vfo_rx_hz == 146520000 && s.squelch == 4 && strcmp(s.radio_name, "Q0TEST") == 0);
-	CHECK(s.rs_scan_tx_delay_ms == 1500);
+	CHECK(s.rs_scan_tx_delay_ms == 1500 && s.scan_zones[0] == 0x05 && s.scan_zones[8] == 0x08 &&
+	      (s.rs_flags & SETTINGS_RS_SCAN_SELECTED) != 0);
 	CHECK(s.accent == (SETTINGS_AUDIO_NO_NOISE_REDUCTION | SETTINGS_AUDIO_AGC | 3u));
 
 	// A change undone before the save: nothing written
@@ -665,8 +669,30 @@ static void put_record(const hal_flash_map_t *m, unsigned sector, unsigned slot,
 	memcpy(&sim_flash_data[m->settings_addr + sector * STORAGE_SECTOR + slot * 256u], r, sizeof(r));
 }
 
-// A set saved before the IP gateway ID was appended (page 1 ended at ds_ip_gateway): it loads with the gateway ID 0,
-// so a radio updated from it drops off-net packets until the owner sets one
+// Upgrade from the 416-byte record: preserve both existing delays, zero the newly appended zone bitmap.
+static void test_scan_zones_upgrade(void)
+{
+	settings_t old, s;
+	settings_stats_t stats;
+	settings_defaults(&old);
+	old.rs_stored = 1;
+	old.rs_flags = SETTINGS_RS_SCAN_MULTI_ZONE;	// previous all-zone setting
+	old.rs_scan_delay_ms = 10000;
+	old.rs_scan_tx_delay_ms = 10000;
+	memset(old.scan_zones, 0xFF, sizeof(old.scan_zones));	// not in the old page
+	sim_flash_create(FLASH_SIZE, &map);
+	put_record(&map, 0, 0, 1, SETTINGS_LAYOUT | (1u << SETTINGS_PAGE_SHIFT),
+		   (uint16_t)(416u - SETTINGS_PAGE_BYTES), (const uint8_t *)&old + SETTINGS_PAGE_BYTES, true, true);
+	put_record(&map, 0, 1, 2, SETTINGS_LAYOUT, SETTINGS_PAGE_BYTES, &old, true, true);
+	boot();
+	settings_read(&s);
+	settings_get_stats(&stats);
+	CHECK(stats.load == SETTINGS_UPGRADED && (s.rs_flags & SETTINGS_RS_SCAN_MULTI_ZONE) != 0);
+	CHECK(s.rs_scan_delay_ms == 10000 && s.rs_scan_tx_delay_ms == 10000);
+	for (unsigned i = 0; i < sizeof(s.scan_zones); i++)
+		CHECK(s.scan_zones[i] == 0);
+}
+
 static void test_settings_gateway_upgrade(void)
 {
 	settings_t s, old;
@@ -1040,8 +1066,9 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, bt_off), 406 },
 		{ offsetof(settings_t, bt_flags), 407 },
 		{ offsetof(settings_t, aes_mi_res), 408 },
+		{ offsetof(settings_t, scan_zones), 416 },
 	};
-	CHECK(sizeof(settings_t) == 416);
+	CHECK(sizeof(settings_t) == 428);
 	for (unsigned i = 0; i < sizeof(offs) / sizeof(offs[0]); i++) {
 		if (offs[i].got != offs[i].want) {
 			printf("FAIL settings_t field %u at %zu, layout 1 has it at %zu\n", i, offs[i].got, offs[i].want);
@@ -1407,6 +1434,7 @@ int main(void)
 	test_map_for();
 	test_settings_pages();
 	test_settings_gateway_upgrade();
+	test_scan_zones_upgrade();
 	test_settings_power_levels();
 	test_settings_bad_records();
 	test_settings_worn_sector();

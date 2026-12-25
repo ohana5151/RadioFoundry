@@ -432,9 +432,12 @@ static void cut_setup(int kind)
 	st->zone_pos = 0;
 	st->channel = 10;
 	memset(st->roam_zones, 0, sizeof(st->roam_zones));
+	memset(st->scan_zones, 0, sizeof(st->scan_zones));
 	for (unsigned i = 1; i < 4; i++) {
 		int zi = find_named(names[i]);
 		st->roam_zones[zi / 8] |= (uint8_t)(1u << (zi % 8));
+		if (i != 2)
+			st->scan_zones[zi / 8] |= (uint8_t)(1u << (zi % 8));
 	}
 	settings_end(1);
 	CHECK(settings_flush());
@@ -463,6 +466,9 @@ static bool cut_consistent(int kind, uint32_t cut, uint32_t total)
 		bool flag = (st.roam_zones[z / 8u] & (1u << (z % 8u))) != 0;
 		bool roaming = (int)z == find_named("Two") || (int)z == find_named("Three") || (int)z == find_named("Four");
 		ok = ok && flag == roaming;
+		bool scan_flag = (st.scan_zones[z / 8u] & (1u << (z % 8u))) != 0;
+		bool selected = (int)z == find_named("Two") || (int)z == find_named("Four");
+		ok = ok && scan_flag == selected;
 	}
 	if (!ok) {
 		printf("FAIL zone power cut: kind %d, cut after %u of %u units: zone_index %u (want %u), roam %02x\n", kind,

@@ -108,6 +108,26 @@ static uint8_t ui_flag(uint8_t id)
 
 radio_view_t ui_svc_view;	// ui_svc.h
 
+#if CONFIG_SCAN_MULTI_ZONE
+bool ui_svc_scan_zone_enabled(uint16_t zi)
+{
+	if (zi >= codeplug_zone_count() || zi >= SETTINGS_SCAN_ZONE_BYTES * 8u)
+		return false;
+	uint32_t b = settings_read_field(offsetof(settings_t, scan_zones) + zi / 8u, 1);
+	return (b & (1u << (zi % 8u))) != 0;
+}
+
+bool ui_svc_scan_zone_toggle(uint16_t zi)
+{
+	if (zi >= codeplug_zone_count() || zi >= SETTINGS_SCAN_ZONE_BYTES * 8u)
+		return false;
+	settings_t *st = settings_begin();
+	st->scan_zones[zi / 8u] ^= (uint8_t)(1u << (zi % 8u));
+	settings_end(hal_millis());
+	return true;
+}
+#endif
+
 #if CONFIG_DMR_PRIVACY
 // Privacy key slot 1 (settings-store.md 3.1), typed in on the radio. While privacy is on, the radio core holds the
 // key in use and writes it back to slot 1 itself, so it gets the new one too (type off turns privacy off)
@@ -196,6 +216,11 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
 	case UI_SET_SFR_CWID:
 		radio_get_settings(&rs);
 		return rs.sfr_cwid;
+#endif
+#if CONFIG_SCAN_MULTI_ZONE
+	case UI_SET_SCAN_MULTI_ZONE:
+		radio_get_settings(&rs);
+		return rs.scan_scope;
 #endif
 #if CONFIG_SCAN
 	case UI_SET_SCAN_RX_DELAY_MS:
@@ -499,6 +524,9 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 #endif
 #if CONFIG_SFR
 	case UI_SET_SFR_CWID:
+#endif
+#if CONFIG_SCAN_MULTI_ZONE
+	case UI_SET_SCAN_MULTI_ZONE:
 #endif
 #if CONFIG_SCAN
 	case UI_SET_SCAN_RX_DELAY_MS:

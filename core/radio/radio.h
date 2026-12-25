@@ -83,6 +83,9 @@ typedef enum { RADIO_BCL_OFF, RADIO_BCL_CARRIER, RADIO_BCL_WRONG_TONE } radio_bc
 // VOX: off, on channels whose codeplug entry allows it, on every FM channel
 typedef enum { RADIO_VOX_OFF, RADIO_VOX_CHANNEL, RADIO_VOX_ALL } radio_vox_t;
 
+// Channel scan scope. VFO scan and dual watch are independent of it.
+typedef enum { RADIO_SCAN_SCOPE_CURRENT, RADIO_SCAN_SCOPE_ALL, RADIO_SCAN_SCOPE_SELECTED } radio_scan_scope_t;
+
 // The radio core's settings (docs/spec/radio-features.md). The radio core loads them from the settings store at
 // start-up (docs/spec/settings-store.md 3) and saves every change made with radio_set_settings
 typedef struct {
@@ -96,6 +99,7 @@ typedef struct {
 	uint8_t scan_hold_s;	// time mode: move on after this long on a signal
 	uint16_t scan_delay_ms;	// after the signal ends, move on after this long
 	uint16_t scan_dwell_ms;	// listen time per channel with nothing heard
+	uint8_t scan_scope;	// radio_scan_scope_t
 	bool scan_priority;	// zone scan: revisit the start channel between the others
 	uint16_t scan_tx_delay_ms; // zone scan after PTT: 0 = off, otherwise wait after RF ends
 	bool scan_beep;		// a short beep when the scan stops on a signal

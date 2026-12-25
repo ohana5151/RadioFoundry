@@ -61,14 +61,18 @@ static bool settle(settings_t *s)
 	}
 	s->zone_index = n > 0 && out >= n ? (uint16_t)(n - 1u) : out;
 	uint8_t bits[SETTINGS_ROAM_ZONE_BYTES] = { 0 };
-	for (uint16_t z = 0; z < SETTINGS_ROAM_ZONE_BYTES * 8u; z++) {
-		if ((s->roam_zones[z / 8u] & (1u << (z % 8u))) != 0 && map_one(deleted, at, z, &out) == ZONE_MAP_KEPT &&
-		    out < SETTINGS_ROAM_ZONE_BYTES * 8u) {
-			bits[out / 8u] |= (uint8_t)(1u << (out % 8u));	// a deleted roaming zone's flag is dropped
+	_Static_assert(SETTINGS_SCAN_ZONE_BYTES == SETTINGS_ROAM_ZONE_BYTES, "zone bitmaps must cover the same indexes");
+	for (unsigned list = 0; list < 2; list++) {
+		uint8_t *flags = list == 0 ? s->roam_zones : s->scan_zones;
+		for (uint16_t i = 0; i < sizeof(bits); i++)
+			bits[i] = 0;
+		for (uint16_t z = 0; z < sizeof(bits) * 8u; z++) {
+			if ((flags[z / 8u] & (1u << (z % 8u))) != 0 &&
+			    map_one(deleted, at, z, &out) == ZONE_MAP_KEPT && out < sizeof(bits) * 8u)
+				bits[out / 8u] |= (uint8_t)(1u << (out % 8u));
 		}
-	}
-	for (uint16_t i = 0; i < SETTINGS_ROAM_ZONE_BYTES; i++) {
-		s->roam_zones[i] = bits[i];
+		for (uint16_t i = 0; i < sizeof(bits); i++)
+			flags[i] = bits[i];
 	}
 	return true;
 }

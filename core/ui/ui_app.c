@@ -1156,11 +1156,30 @@ void ui_scan_toggle(void)
 		ui_dual_stop();
 #endif
 	bool on = !ui_st.scanning;
+#if CONFIG_SCAN_MULTI_ZONE
+	int32_t scope = ui_svc_setting_get(UI_SET_SCAN_MULTI_ZONE);
+	if (on && !view->vfo && scope == RADIO_SCAN_SCOPE_SELECTED) {
+		bool any = false;
+		for (uint16_t zi = 0; zi < codeplug_zone_count(); zi++)
+			any |= ui_svc_scan_zone_enabled(zi);
+		if (!any) {
+			ui_toast(TR(SCAN_TOAST_PICK_ZONES, "Select scan zones first"));
+			return;
+		}
+	}
+#endif
 	if (!ui_svc_scan(on)) {
 		ui_toast(TR(WHY_SCAN_NOT_IN_BUILD, "Scan: not in this build"));
 		return;
 	}
 	ui_st.scanning = on;
+#if CONFIG_SCAN_MULTI_ZONE
+	if (on && !view->vfo && scope != RADIO_SCAN_SCOPE_CURRENT) {
+		ui_toast(scope == RADIO_SCAN_SCOPE_SELECTED ? TR(SCAN_TOAST_SCANNING_SELECTED_ZONES, "Scanning selected zones") :
+			 TR(SCAN_TOAST_SCANNING_ALL_ZONES, "Scanning all zones"));
+		return;
+	}
+#endif
 	ui_toast(!on ? TR(SCAN_TOAST_STOPPED, "Scan stopped") : view->vfo ?
 		TR(SCAN_TOAST_SCANNING_BAND, "Scanning the band") : TR(SCAN_TOAST_SCANNING_ZONE, "Scanning this zone"));
 }

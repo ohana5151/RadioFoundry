@@ -1013,6 +1013,35 @@ static const flow_t flows[] = {
 	{ "20 VFO Quick save explains itself", "ok 4 up ok", "quick 1 long:ok",
 	  "vfo=1 toast=VFO_settings_save_automatically writes=0", 3, false },
 	// Settings the radio core acts on reach it (ui_svc_apply), key presses ask for a key beep
+#if CONFIG_SCAN
+#if CONFIG_SCAN_MULTI_ZONE
+	{ "S RX delay can still be set to 10 seconds", "", "ok 7 3 up up up up ok",
+	  "screen=group focus=Scan_after_RX shows=10_s", 8, false },
+	{ "S TX delay can still be set to 10 seconds", "", "ok 7 3 up up up ok",
+	  "screen=group focus=Scan_after_TX shows=10_s", 7, false },
+#else
+	{ "S RX delay can still be set to 10 seconds", "", "ok 7 3 up up ok",
+	  "screen=group focus=Scan_after_RX shows=10_s", 6, false },
+	{ "S TX delay can still be set to 10 seconds", "", "ok 7 3 up ok",
+	  "screen=group focus=Scan_after_TX shows=10_s", 5, false },
+#endif
+#endif
+#if CONFIG_SCAN_MULTI_ZONE
+	{ "S scan scope defaults to current zone", "", "ok 7 3 up up",
+	  "screen=group focus=Scan_scope shows=Current_zone", 5, false },
+	{ "S scan scope changes to all zones", "", "ok 7 3 up up ok",
+	  "screen=group focus=Scan_scope shows=All_zones", 6, false },
+	{ "S scan scope changes to selected zones", "", "ok 7 3 up up ok ok",
+	  "screen=group focus=Scan_scope shows=Selected_zones", 7, false },
+	{ "S select scan zones screen", "", "ok 7 3 up ok", "screen=scan-zones shows=Off", 5, false },
+	{ "S mark two scan zones", "ok 7 3 up ok", "ok down ok", "screen=scan-zones shows=On", 3, false },
+	{ "S selection is retained after closing the list", "ok 7 3 up ok ok back", "ok",
+	  "screen=scan-zones shows=On", 1, false },
+	{ "S selected scope with no zones is not started", "ok 7 3 up up ok ok long:back", "ok 6 1",
+	  "scanning=0 toast=Select_scan_zones_first", 3, false },
+	{ "S selected scope with a chosen zone starts scan", "ok 7 3 up up ok ok down ok ok long:back", "ok 6 1",
+	  "scanning=1 toast=Scanning_selected_zones", 3, false },
+#endif
 	{ "S TX timeout to the radio", "", "ok 7 3 down ok", "radio_tot=300", 5, false },
 	{ "S backlight time to the radio", "", "ok 7 2 down ok", "radio_backlight=60", 5, false },
 	{ "S backlight dim only to the radio", "", "ok 7 2 down ok ok ok ok", "radio_backlight=-30", 8, false },

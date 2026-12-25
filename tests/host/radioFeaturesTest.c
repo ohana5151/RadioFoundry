@@ -343,7 +343,7 @@ bool codeplug_channel(uint16_t n, channel_t *out)
 	*out = chans[n];
 	return true;
 }
-static zone_t zone2;		// dual watch: a second zone when nzones is 2
+static zone_t zone2, zone3;	// more zones for dual watch and multi-zone scanning
 static uint16_t nzones;
 uint16_t codeplug_zone_count(void) { return nzones; }
 bool codeplug_zones_stored(void) { return true; }
@@ -352,7 +352,7 @@ bool codeplug_zone(uint16_t i, zone_t *out)
 	if (i >= nzones) {
 		return false;
 	}
-	*out = i == 0 ? zone : zone2;
+	*out = i == 0 ? zone : i == 1 ? zone2 : zone3;
 	return true;
 }
 static const contact_t contacts[] = { { "Local", 9, CONTACT_GROUP, 0 }, { "Net", 99, CONTACT_GROUP, 0 } };
@@ -1511,6 +1511,238 @@ static void test_scan_delay_settings(void)
 	}
 }
 
+#if CONFIG_SCAN_MULTI_ZONE
+static void multi_setup(void)
+{
+	start();
+	zone.count = 3;
+	zone.channels[0] = 1;
+	zone.channels[1] = 3;	// marked skip
+	zone.channels[2] = 4;	// unreadable
+	zone2 = (zone_t){ .name = "Z2", .count = 5, .channels = { 1, 5, 5, 6, 3 } };
+	zone3 = (zone_t){ .name = "Z3", .count = 3, .channels = { 5, 7, 6 } };
+	nzones = 3;
+	req(RREQ_ZONE, 0);
+}
+
+static void multi_advance(void)
+{
+	uint32_t steps = sm.scan.steps;
+	for (int i = 0; i < 100 && scan_on(&sm.scan) && sm.scan.steps == steps; i++)
+		run(25);
+	CHECK(sm.scan.steps != steps);
+}
+
+static void test_scan_multi_zone(void)
+{
+	multi_setup();
+	// Current zone remains the default, even with another valid zone.
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.zone_index == 0);
+	radio_settings_t s = sm.set;
+	s.scan_scope = RADIO_SCAN_SCOPE_ALL;
+	s.scan_tx_delay_ms = 500;	// applies only to single-zone scanning
+	radio_sm_set_settings(&sm, &s, now);
+	settings_t st;
+	settings_read(&st);
+	CHECK((st.rs_flags & SETTINGS_RS_SCAN_MULTI_ZONE) != 0);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.scan_multi_active && sm.view.zone_index == 1 && sm.view.channel_number == 5);
+	settings_read(&st);
+	CHECK(st.zone_index == 0 && st.channel == 1);	// a scan must not save a different power-on channel
+	multi_advance();
+	CHECK(sm.view.zone_index == 1 && sm.view.channel_number == 6);
+	multi_advance();
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 7);
+	multi_advance();
+	CHECK(sm.view.zone_index == 0 && sm.view.channel_number == 1);
+	multi_advance();
+	CHECK(sm.view.zone_index == 1 && sm.view.channel_number == 5);
+	req(RREQ_SCAN, RSCAN_NUISANCE);
+	CHECK(sm.scan.skipped == 1 && sm.view.channel_number == 6);
+	multi_advance();
+	CHECK(sm.view.channel_number == 7);
+	multi_advance();
+	CHECK(sm.view.channel_number == 1);
+	multi_advance();
+	CHECK(sm.view.channel_number == 6);	// channel 5 is skipped in every zone
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(sm.view.scan == SCAN_OFF && !sm.scan_multi_active &&
+	      sm.view.zone_index == 0 && sm.view.channel_number == 1);
+
+	// Priority revisits the original channel without losing the cross-zone sweep position.
+	s.scan_priority = true;
+	radio_sm_set_settings(&sm, &s, now);
+	req(RREQ_SCAN, RSCAN_TOGGLE);
+	CHECK(sm.view.channel_number == 5);
+	multi_advance();
+	CHECK(sm.view.channel_number == 6);
+	multi_advance();
+	CHECK(sm.view.zone_index == 0 && sm.view.channel_number == 1);
+	multi_advance();
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 7);
+
+	// PTT during an all-zone scan returns to the origin without transmitting on that or the visited channel.
+	int keys = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(hw.tx_calls == keys && sm.view.scan == SCAN_OFF && !sm.scan_tx_pending &&
+	      sm.view.zone_index == 0 && sm.view.channel_number == 1 && sm.view.state == RS_TX_DENIED);
+	req(RREQ_PTT, 0);
+	req(RREQ_SCAN, RSCAN_TOGGLE);
+	CHECK(sm.view.channel_number == 5);
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.zone_index == 1 && sm.view.channel_number == 5);
+	// Starting the next scan has an empty nuisance list, and a manual zone change stops the scanner.
+	req(RREQ_SCAN, RSCAN_TOGGLE);
+	CHECK(sm.scan_multi_active && sm.scan.skipped == 0);
+	req(RREQ_ZONE, 0);
+	CHECK(!sm.scan_multi_active && sm.view.zone_index == 0);
+	// A settings reload ends a multi-zone scan and retains the opt-in preference.
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.scan_multi_active);
+	req(RREQ_RELOAD, 0);
+	run(100);
+	CHECK(!sm.scan_multi_active && sm.set.scan_scope == RADIO_SCAN_SCOPE_ALL);
+}
+
+static void selected_zones(uint8_t bits)
+{
+	settings_t *st = settings_begin();
+	memset(st->scan_zones, 0, sizeof(st->scan_zones));
+	st->scan_zones[0] = bits;
+	settings_end(now);
+}
+
+static void test_scan_selected_zones(void)
+{
+	multi_setup();
+	radio_settings_t s = sm.set;
+	s.scan_scope = RADIO_SCAN_SCOPE_SELECTED;
+	s.scan_priority = true;
+	s.scan_delay_ms = 10000;
+	s.scan_tx_delay_ms = 10000;
+	radio_sm_set_settings(&sm, &s, now);
+	// With no selected zones the scan cannot start, even if others have valid channels.
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.scan == SCAN_OFF && !sm.scan_multi_active);
+	// Select zone 1 and 2 while standing in unselected zone 0.
+	selected_zones(0x06);
+	settings_t st;
+	settings_read(&st);
+	CHECK((st.rs_flags & SETTINGS_RS_SCAN_SELECTED) != 0 && (st.rs_flags & SETTINGS_RS_SCAN_MULTI_ZONE) == 0);
+	CHECK(st.scan_zones[0] == 0x06);
+	CHECK(st.rs_scan_delay_ms == 10000 && st.rs_scan_tx_delay_ms == 10000);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.scan_multi_active && sm.scan_multi_selected && sm.view.zone_index == 1 && sm.view.channel_number == 1);
+	CHECK(sm.scan.cfg.delay_ms == 10000);
+	// A reference to the origin's channel can be included through a selected zone, but priority never jumps to
+	// the unselected zone itself. Every other channel in either selected zone is heard once per sweep.
+	static const uint16_t expect[] = { 5, 6, 7, 1, 5, 6, 7 };
+	for (unsigned i = 0; i < sizeof(expect) / sizeof(expect[0]); i++) {
+		multi_advance();
+		CHECK(sm.view.zone_index != 0 && sm.view.channel_number == expect[i]);
+	}
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(sm.view.zone_index == 0 && sm.view.channel_number == 1);
+	// Nonadjacent zones: skip every channel from zone 1 that isn't also in zone 2.
+	selected_zones(0x05);
+	s.scan_priority = false;
+	radio_sm_set_settings(&sm, &s, now);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 5);
+	multi_advance();
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 7);
+	multi_advance();
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 6);
+	multi_advance();
+	CHECK(sm.view.zone_index == 0 && sm.view.channel_number == 1);
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	// One-zone scope, not the current zone. Skip a shared channel and ensure the other selected stop remains.
+	selected_zones(0x04);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 5);
+	req(RREQ_SCAN, RSCAN_NUISANCE);
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 7);
+	for (unsigned i = 0; i < 5; i++) {
+		multi_advance();
+		CHECK(sm.view.zone_index == 2 && sm.view.channel_number != 5);
+	}
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(sm.view.zone_index == 0 && sm.view.channel_number == 1);
+	// Changing the list affects the next scan only; a codeplug reload ends a running scan.
+	selected_zones(0x02);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.zone_index == 1);
+	req(RREQ_RELOAD, 0);
+	run(100);
+	CHECK(sm.view.scan == SCAN_OFF && sm.set.scan_scope == RADIO_SCAN_SCOPE_SELECTED);
+	settings_read(&st);
+	CHECK(st.scan_zones[0] == 0x02);
+	CHECK(sm.set.scan_delay_ms == 10000 && sm.set.scan_tx_delay_ms == 10000);
+	// The selected scope honors the existing RX delay but never keys on a scanned channel.
+	uint16_t origin_zone = sm.view.zone_index, origin_channel = sm.view.channel_number;
+	req(RREQ_SCAN, RSCAN_ZONE);
+	signal_on(0, chans[5].rx_hz, 30, no_tone);
+	for (int i = 0; i < 80 && sm.view.scan_phase != SCAN_PH_HOLD; i++)
+		run(25);
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD && sm.view.zone_index == 1 && sm.view.channel_number == 5);
+	hw.sig[0].hz = 0;
+	run(9500);
+	CHECK(sm.view.scan_phase == SCAN_PH_RESUME && sm.view.channel_number == 5);
+	run(800);
+	CHECK(sm.view.channel_number != 5);
+	int keys = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(hw.tx_calls == keys && !sm.scan_tx_pending && sm.view.scan == SCAN_OFF);
+	CHECK(sm.view.zone_index == origin_zone && sm.view.channel_number == origin_channel);
+	req(RREQ_PTT, 0);
+}
+
+static void test_scan_multi_mid_zone(void)
+{
+	multi_setup();
+	// Start in the middle of another zone, and verify a hold and a cancel across the wrap.
+	req(RREQ_ZONE, 1);
+	req(RREQ_ZONE_POS, 3);	// channel 6, not the start of the codeplug
+	sm.set.scan_scope = RADIO_SCAN_SCOPE_ALL;
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 5);
+	multi_advance();
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 7);
+	multi_advance();
+	CHECK(sm.view.zone_index == 0 && sm.view.channel_number == 1);
+	multi_advance();
+	CHECK(sm.view.zone_index == 1 && sm.view.channel_number == 6);
+	multi_advance();
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 5);
+	signal_on(0, chans[5].rx_hz, 30, no_tone);
+	for (int i = 0; i < 40 && sm.view.scan_phase != SCAN_PH_HOLD; i++)
+		run(25);
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD && sm.view.channel_number == 5);
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(sm.view.zone_index == 1 && sm.view.zone_pos == 3 && sm.view.channel_number == 6);
+}
+
+static void test_scan_multi_no_channels(void)
+{
+	multi_setup();
+	// Empty zone and duplicate of the starting channel are not new stops.
+	zone2.count = 0;
+	zone3 = (zone_t){ .name = "Z3", .count = 3, .channels = { 1, 3, 4 } };
+	sm.set.scan_scope = RADIO_SCAN_SCOPE_ALL;
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.scan == SCAN_OFF && !sm.scan_multi_active && sm.view.channel_number == 1);
+	// A zone containing just one other eligible channel can still be visited.
+	zone3.channels[2] = 7;
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.view.zone_index == 2 && sm.view.channel_number == 7);
+	req(RREQ_SCAN, RSCAN_NUISANCE);
+	CHECK(sm.view.zone_index == 0 && sm.view.channel_number == 1);
+	req(RREQ_SCAN, RSCAN_NUISANCE);
+	CHECK(sm.view.scan == SCAN_OFF);
+}
+#endif
+
 static void test_scan_after_tx(void)
 {
 	start();
@@ -1544,6 +1776,19 @@ static void test_scan_after_tx(void)
 	req(RREQ_ZONE_POS, 4);
 	run(1000);
 	CHECK(!sm.scan_tx_pending && sm.view.scan == SCAN_OFF && sm.view.zone_pos == 4);
+	// This branch extends the post-TX wait to 10 s: the full wait still applies in Current zone.
+	start();
+	s = sm.set;
+	s.scan_tx_delay_ms = 10000;
+	radio_sm_set_settings(&sm, &s, now);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	req(RREQ_PTT, 1);
+	req(RREQ_PTT, 0);
+	run(9500);
+	CHECK(sm.scan_tx_pending && sm.view.state != RS_TX);
+	run(1000);
+	CHECK(!sm.scan_tx_pending && sm.scan.kind == SCAN_ZONE);
+	req(RREQ_SCAN, RSCAN_STOP);
 }
 
 static void test_scan_ptt_and_modes(void)
@@ -6186,6 +6431,12 @@ int main(void)
 	test_scan_board_dwell();
 	test_scan_ptt_and_modes();
 	test_scan_after_tx();
+#if CONFIG_SCAN_MULTI_ZONE
+	test_scan_multi_zone();
+	test_scan_selected_zones();
+	test_scan_multi_no_channels();
+	test_scan_multi_mid_zone();
+#endif
 	test_vfo_scan();
 	test_mixed_scan();
 	test_scan_dmr_mid_call();

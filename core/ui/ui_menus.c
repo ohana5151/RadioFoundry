@@ -6819,7 +6819,7 @@ static const ui_scr_def_t tools_screen = {
 
 typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
 enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_HARDWARE, SA_FIXED_POS,
-	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_BLUETOOTH, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE };	// signaling tone steps, by sig_event_t
+	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_BLUETOOTH, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE, SA_SCAN_ZONES };	// signaling tone steps, by sig_event_t
 
 typedef struct {
 	tr_id_t name;			// TRN; TR_NONE for a key's row (set_name)
@@ -7021,6 +7021,11 @@ static const tr_id_t n_step[] = { TRN(VALUE_AUTO, "Auto"), TRX(VALUE_2_5_KHZ, "2
 static const int16_t v_bcast_step[] = { 200, 100 };	// kHz
 static const tr_id_t n_bcast_step[] = { TRX(VALUE_200_KHZ, "200 kHz"), TRX(VALUE_100_KHZ, "100 kHz") };
 #endif
+#if CONFIG_SCAN_MULTI_ZONE
+static const int16_t v_scan_scope[] = { RADIO_SCAN_SCOPE_CURRENT, RADIO_SCAN_SCOPE_ALL, RADIO_SCAN_SCOPE_SELECTED };
+static const tr_id_t n_scan_scope[] = { TRN(SET_VALUE_SCAN_CURRENT_ZONE, "Current zone"),
+	TRN(SET_VALUE_SCAN_ALL_ZONES, "All zones"), TRN(SET_VALUE_SCAN_SELECTED_ZONES, "Selected zones") };
+#endif
 #if CONFIG_SCAN
 static const int16_t v_scan_rx_wait[] = { 500, 1000, 1500, 2000, 3000, 5000, 10000 };
 static const tr_id_t n_scan_rx_wait[] = { TRX(VALUE_0_5_S, "0.5 s"), TRX(VALUE_1_S, "1 s"), TRX(VALUE_1_5_S, "1.5 s"), TRX(VALUE_2_S, "2 s"), TRX(VALUE_3_S, "3 s"), TRX(VALUE_5_S, "5 s"), TRX(VALUE_10_S, "10 s") };
@@ -7203,6 +7208,11 @@ static const set_item_t s_talk[] = {
 		v_scan_rx_wait, n_scan_rx_wait),
 	LIST(TRN(SET_LABEL_SCAN_AFTER_TX, "Scan after TX"), "resume scan transmit PTT reply delay", UI_SET_SCAN_TX_DELAY_MS,
 		v_scan_tx_wait, n_scan_tx_wait),
+#endif
+#if CONFIG_SCAN_MULTI_ZONE
+	LIST(TRN(SET_LABEL_SCAN_SCOPE, "Scan scope"), "multi-zone all zones scanning", UI_SET_SCAN_MULTI_ZONE,
+		v_scan_scope, n_scan_scope),
+	ACTION(TRN(SET_ROW_SCAN_ZONES, "Choose scan zones"), "scan list select zones", SA_SCAN_ZONES),
 #endif
 };
 #if CONFIG_DMR && CONFIG_DMR_PRIVACY
@@ -8032,6 +8042,9 @@ static void group_select(uint16_t i, bool hold)
 		case SA_MY_RADIO: ui_push(SCR_DMR_ID, 0); break;
 		case SA_RESET: ui_push(SCR_CONFIRM, 0); break;
 		case SA_LANGUAGE: ui_push(SCR_LANGUAGE, 0); break;
+#if CONFIG_SCAN_MULTI_ZONE
+		case SA_SCAN_ZONES: ui_push(SCR_SCAN_ZONES, 0); break;
+#endif
 #if UI_BT
 		case SA_BLUETOOTH: ui_push(SCR_BT, 0); break;
 #endif
@@ -8142,6 +8155,43 @@ static const ui_scr_def_t group_screen = {
 	.count = group_count, .item = group_item, .select = group_select, .key = group_key, .enter = group_enter,
 	.title = group_title,
 };
+
+#if CONFIG_SCAN_MULTI_ZONE
+static uint16_t scan_zones_count(void)
+{
+	return codeplug_zone_count();
+}
+
+static void scan_zones_item(uint16_t i, ui_item_t *it)
+{
+	char name[CODEPLUG_NAME_LEN + 1];
+	if (!codeplug_zone_name(i, name)) {
+		it->flags = UI_ITEM_DIM;
+		return;
+	}
+	str_copy(it->label, sizeof(it->label), name);
+	str_copy(it->value, sizeof(it->value), ui_svc_scan_zone_enabled(i) ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+}
+
+static void scan_zones_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	if (ui_svc_scan_zone_toggle(i)) {
+		if (ui_st.scanning) {
+			ui_svc_scan(false);	// the next scan starts with the new selection
+			ui_st.scanning = false;
+		}
+		ui_dirty();
+	}
+}
+
+static const ui_scr_def_t scan_zones_screen = {
+	.name = "scan-zones", .flags = SF_LIST, .prefix = TRN(SET_TITLE_SCAN_ZONES, "Scan Zones"),
+	.hint = TRN(HINT_OK_CHANGE_BACK, "OK change  Back"),
+	.empty = TRN(SET_EMPTY_SCAN_ZONES, "No programmed zones"),
+	.count = scan_zones_count, .item = scan_zones_item, .select = scan_zones_select,
+};
+#endif
 
 #if RFOUNDRY_HWOPTS
 // ======================= Hardware options (hal_hwopt.h) =======================
@@ -8591,6 +8641,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
+#if CONFIG_UI_SETTINGS && CONFIG_SCAN_MULTI_ZONE
+	[SCR_SCAN_ZONES] = &scan_zones_screen,
+#endif
 #if CONFIG_DMR_TRUNK
 	[SCR_INCOMING_CALL] = &incoming_call_screen,
 #endif

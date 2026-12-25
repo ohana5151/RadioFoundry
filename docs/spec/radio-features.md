@@ -34,6 +34,7 @@ quick changes therefore never reads back a value from before its own last change
 | `scan_delay_ms` | 5000 | wait after a signal ends before moving on (a pause between overs) |
 | `scan_tx_delay_ms` | 5000 | optional zone scan restart after local PTT and the RF tail, after 500–10000 ms of quiet; received replies reset the wait |
 | `scan_dwell_ms` | the board's dwell (150) | stored and shown only: the scan uses its board's dwell (`RADIO_SCAN_DWELL_MS`, below), so a board's measured value reaches radios whose settings were saved before it |
+| `scan_scope` | current zone | current zone, all programmed zones or selected zones (when built with `CONFIG_SCAN_MULTI_ZONE`) |
 | `scan_priority` | off | zone scan: the start channel again after every 2 others |
 | `scan_beep` | off | a short beep when the scan stops on a signal |
 | `dual_delay_ms` | 1000 | dual watch on one receiver: its wait after a signal ends, in place of `scan_delay_ms` (0-10000; section 2.1) |
@@ -64,6 +65,14 @@ tuned channel or frequency is the core view's as usual.
   channels marked "zone skip" in the codeplug. FM, DMR, P25, NXDN and YSF channels mix freely: each stop tunes the
   channel as a channel change would (P25, NXDN, YSF: the engine starts there). Left out: parked channels, P25 trunked
   channels, and NXDN channels at a rate the board can't receive ([p25.md](p25.md) 7.1, [nxdn.md](nxdn.md) 6.4).
+- **Multi-zone scan** (CONFIG_SCAN_MULTI_ZONE): the optional all-zone or selected-zone scope starts after the current
+  channel, crosses zone boundaries in order, and visits each codeplug channel number once per sweep. The usual
+  exclusion rules apply; temporary skips apply to that channel in every zone. Priority revisits the starting
+  channel only if its zone is included. The selected-zone scope takes a snapshot of the user-selected zones
+  from the settings when it starts. With no selected zones, scanning does not start. The saved power-on position
+  remains the origin while the scan is running. A codeplug reload ends the scan. Both scopes are receive-only
+  while scanning: PTT ends it, restores the starting channel and refuses that press. Neither uses Scan after TX.
+  The mixed-frequency check remains local to the tuned zone.
 - **VFO scan** steps the VFO frequency by its step from `lo` to `hi` and wraps. Without a range it sweeps the board
   band the VFO frequency is in. Both ends must be in one band, at least one step apart.
 - **Dual watch** alternates between two channels, skip flags ignored (2.1). `radio_req_scan_dual(pos)` (the debug
@@ -108,9 +117,9 @@ The view counts the stops probed (`scan_probes`) and those with sync (`scan_sync
 (`scan_phase=hold`), then follows `scan_resume`; after the signal ends it waits `scan_delay_ms` (`resume`) and picks
 up again if the signal comes back. MONITOR held pauses the scan (`paused`).
 
-Stopping: STOP stays where the scan is. CANCEL goes back to the starting channel or frequency. PTT on a held signal
+Stopping: STOP stays where the scan is. CANCEL goes back to the starting channel or frequency. Except for the receive-only multi-zone scopes, PTT on a held signal
 stops there and talks back on it; PTT while still searching goes back to the start channel and transmits there. A
-channel, zone, VFO or frequency change by the user ends the scan where the user put it. With Scan after TX enabled, a zone scan instead pauses for local PTT, retains nuisance skips and resumes after the configured quiet interval following RF unkeying. A received call restarts the wait; STOP and manual tuning cancel it. VFO scans and dual watch retain their existing rules. **Nuisance delete** skips
+channel, zone, VFO or frequency change by the user ends the scan where the user put it. With Scan after TX enabled, a current-zone scan instead pauses for local PTT, retains nuisance skips and resumes after the configured quiet interval following RF unkeying. A received call restarts the wait; STOP and manual tuning cancel it. VFO scans and dual watch retain their existing rules. **Nuisance delete** skips
 the current channel (VFO: frequency, up to 8) until the scan ends, and moves on (not in dual watch). A scan starts
 only when there is another channel to go to; it does not run in hotspot mode or while transmitting.
 

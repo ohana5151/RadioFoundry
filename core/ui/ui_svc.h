@@ -161,6 +161,10 @@ bool ui_svc_zone_pending(void);
 bool ui_svc_save_talk_target(uint32_t id, bool private_call);
 
 // --- Scan (radio-features). Whether a scan runs is radio_view_t.scan ---
+#if CONFIG_SCAN_MULTI_ZONE
+bool ui_svc_scan_zone_enabled(uint16_t zi);
+bool ui_svc_scan_zone_toggle(uint16_t zi);
+#endif
 bool ui_svc_scan(bool on);			// on: the zone (in the VFO: the band); off: stop where it is
 bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped the scan
 // Dual watch (docs/ux/dual-watch.md): two channels, each a channel of any zone or the VFO. ref[sel] is the selected
@@ -524,6 +528,7 @@ typedef enum {
 	UI_SET_SIG_START_PRESET,	// preset derived from the existing start event record
 	UI_SET_SCAN_TX_DELAY_MS,	// 0 off, otherwise post-TX zone scan delay
 	UI_SET_SCAN_RX_DELAY_MS,
+	UI_SET_SCAN_MULTI_ZONE,	// radio_scan_scope_t
 	UI_SET_COUNT
 } ui_setting_t;
 

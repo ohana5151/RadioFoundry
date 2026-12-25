@@ -570,6 +570,12 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		rs.bcast_step = value == 100 ? RADIO_BCAST_STEP_100 : RADIO_BCAST_STEP_200_ODD;
 		break;
 #endif
+#if CONFIG_SCAN_MULTI_ZONE
+	case UI_SET_SCAN_MULTI_ZONE:
+		rs.scan_scope = value >= RADIO_SCAN_SCOPE_CURRENT && value <= RADIO_SCAN_SCOPE_SELECTED ?
+			(uint8_t)value : RADIO_SCAN_SCOPE_CURRENT;
+		break;
+#endif
 #if CONFIG_SCAN
 	case UI_SET_SCAN_RX_DELAY_MS:
 		rs.scan_delay_ms = v16;

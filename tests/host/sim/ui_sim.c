@@ -2198,6 +2198,20 @@ bool ui_svc_save_channel(void)
 	changed();
 	return true;
 }
+#if CONFIG_SCAN_MULTI_ZONE
+static bool sim_scan_zone_bits[CODEPLUG_ZONES_MAX];
+bool ui_svc_scan_zone_enabled(uint16_t zi)
+{
+	return zi < CODEPLUG_ZONES_MAX && sim_scan_zone_bits[zi];
+}
+bool ui_svc_scan_zone_toggle(uint16_t zi)
+{
+	if (zi >= codeplug_zone_count() || zi >= CODEPLUG_ZONES_MAX)
+		return false;
+	sim_scan_zone_bits[zi] = !sim_scan_zone_bits[zi];
+	return true;
+}
+#endif
 bool ui_svc_scan(bool on)
 {
 	view.scan = on ? (view.vfo ? 2 : 1) : 0;	// scan_kind_t: zone, VFO
@@ -3239,6 +3253,14 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	// English, or the language UI_LANG names ("es": a gallery in that language, docs/dev/translating.md)
 	const char *lang = getenv("UI_LANG");
 	ui_svc_setting_set(UI_SET_LANGUAGE, lang != NULL && strlen(lang) == 2 ? (uint8_t)lang[0] << 8 | (uint8_t)lang[1] : 0);
+#if CONFIG_SCAN
+	ui_svc_setting_set(UI_SET_SCAN_RX_DELAY_MS, 5000);
+	ui_svc_setting_set(UI_SET_SCAN_TX_DELAY_MS, 5000);
+#endif
+#if CONFIG_SCAN_MULTI_ZONE
+	ui_svc_setting_set(UI_SET_SCAN_MULTI_ZONE, RADIO_SCAN_SCOPE_CURRENT);
+	memset(sim_scan_zone_bits, 0, sizeof(sim_scan_zone_bits));
+#endif
 #if CONFIG_DUAL_WATCH
 	ui_svc_setting_set(UI_SET_DUAL_TALK_BACK, 0);
 	ui_svc_setting_set(UI_SET_DUAL_B, 0);

@@ -67,6 +67,10 @@ WEAK void ui_svc_zone_poll(void) { }
 WEAK bool ui_svc_zone_pending(void) { return false; }
 WEAK bool ui_svc_save_talk_target(uint32_t id, bool private_call) { (void)id; (void)private_call; return false; }
 
+#if CONFIG_SCAN_MULTI_ZONE
+WEAK bool ui_svc_scan_zone_enabled(uint16_t zi) { (void)zi; return false; }
+WEAK bool ui_svc_scan_zone_toggle(uint16_t zi) { (void)zi; return false; }
+#endif
 WEAK bool ui_svc_scan(bool on) { (void)on; return false; }
 WEAK bool ui_svc_roam(uint8_t cmd) { (void)cmd; return false; }
 #if CONFIG_DMR_TRUNK

@@ -254,6 +254,9 @@
 #ifndef CONFIG_SCAN
 #define CONFIG_SCAN			1
 #endif
+#ifndef CONFIG_SCAN_MULTI_ZONE
+#define CONFIG_SCAN_MULTI_ZONE		0
+#endif
 #ifndef CONFIG_DUAL_WATCH
 #define CONFIG_DUAL_WATCH		CONFIG_SCAN
 #endif

@@ -11,8 +11,19 @@ Which radios have scan and dual watch verified is in the [Radio reference](23-ra
 | **OK**, **6** (Tools), **1** (Scan) | **Back** on Home |
 | A side key set to **Scan** (Settings > Keys) | The same key again |
 
-On a channel the radio scans the current zone ("Scanning this zone"). In the VFO it sweeps the band the VFO frequency
+By default, on a channel the radio scans the current zone ("Scanning this zone"). In the VFO it sweeps the band the VFO frequency
 is in ("Scanning the band"). The status line shows SCAN, and the channel name changes as the scan moves.
+
+**Multi-zone scanning:** In a build with this option, open **Settings > Talk & listen > Scan scope**. Choose
+**Current zone** (default), **All zones**, or **Selected zones**. For the last mode, open **Choose scan zones** in
+the same menu, move through the programmed zone names, and press **OK** to toggle each zone On or Off.
+Press **Back** when done. The selection is saved automatically. With no zones On, scanning does not start.
+Review the list after replacing or reordering the codeplug with PC software, because selections use zone indexes.
+
+Start scanning with the usual scan key. The same channel in two included zones is visited once per sweep.
+Temporary skips apply wherever that channel appears. While either multi-zone scope is running, PTT stops the
+scan and returns to the original channel without transmitting. Scan after TX applies only to the current-zone
+scope. Stop or Stay here leaves the radio on the channel shown; cancel restores the starting zone and channel.
 
 A scan needs at least one other channel to go to. It doesn't run in hotspot mode or while you transmit.
 
@@ -31,7 +42,7 @@ If dual watch is running, starting a scan stops it. The radio stays on the selec
 - On a signal the scan holds. It moves on after the configured Scan after RX delay (default 5 s), and stays if the signal comes back.
 - Holding **Monitor** pauses the scan.
 
-**Optional automatic restart after transmitting:** Settings > Talk & listen > Scan after TX. Select Off, 0.5, 1, 1.5, 2, 3, 5 (default) or 10 seconds. On a zone scan, PTT still talks on the held channel or returns to the starting channel. After the transmission actually ends, the radio waits for a quiet interval before resuming; incoming replies restart the wait. Back or a manual channel/zone change cancels the restart. Temporary skipped channels stay skipped. VFO scan and dual watch are unchanged.
+**Optional automatic restart after transmitting:** Settings > Talk & listen > Scan after TX. Select Off, 0.5, 1, 1.5, 2, 3, 5 (default) or 10 seconds. On a current-zone scan, PTT still talks on the held channel or returns to the starting channel. After the transmission actually ends, the radio waits for a quiet interval before resuming; incoming replies restart the wait. Back or a manual channel/zone change cancels the restart. Temporary skipped channels stay skipped. VFO scan and dual watch are unchanged.
 
 ## While scanning
 
