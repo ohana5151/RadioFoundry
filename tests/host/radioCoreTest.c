@@ -7618,10 +7618,15 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(456);	// the settings records (page 1: 196 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
+	// Each settings record writes its payload, header, CRC and commit word. Cut immediately after the
+	// complete settings save (fresh slots, no erase) so that the first native erase, not the save, fails.
+	sim_flash_cut_after(sizeof(settings_t) + SETTINGS_PAGES * (STORAGE_SLOT_HDR + 4u + 4u));
 	storage_job_poll();
 	sim_flash_power_on();
-	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);
+	CHECK(n_ev == 1 && last_ev.kind == UI_EV_SAVE_FAILED && strstr(tr_en(last_ev.why), "native") != NULL);
+	settings_init();	// prove the reset settings were committed before the native erase failed
+	settings_read(&sv);
+	CHECK(sv.squelch == SETTINGS_UNSET8);
 	sim_flash.map = NULL;
 	storage_init();			// back to no flash for anything after
 	settings_init();
