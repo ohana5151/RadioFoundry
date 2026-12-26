@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // The radio core: owns the channel / VFO state, squelch, PTT and the TX timer, and drives board.radio.
 // It runs in its own task. The UI reads a snapshot and posts requests; it never touches the hardware.
 #ifndef RADIO_CORE_H
@@ -120,6 +121,9 @@ typedef struct {
 	uint8_t sig_fm[3];
 	uint16_t sig_hz[3][10];
 	uint8_t sig_ms[3][10];
+#if CONFIG_P25
+	uint8_t p25_start_tone, p25_end_tone; // p25_tone_t, independent local cues
+#endif
 #endif
 	// VOX (CONFIG_VOX)
 	uint8_t vox;		// radio_vox_t

@@ -10,6 +10,7 @@
 #include "hal_time.h"
 #include "radio/speaker_out.h"
 #include "radio/radio.h"
+#include "radio/sigtone.h"
 #include "radio/beep.h"
 #include "radio/vibe.h"
 #include "radio/mic_gain.h"
@@ -528,6 +529,18 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	case UI_SET_SCAN_TONE:
 		rs.scan_beep = value != 0;
 		break;
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	case UI_SET_P25_START_TONE:
+		if (value < P25_TONE_FOLLOW_FM || value > P25_TONE_XTS)
+			return;
+		rs.p25_start_tone = (uint8_t)value;
+		break;
+	case UI_SET_P25_END_TONE:
+		if (value < P25_TONE_OFF || value > P25_TONE_XTS)
+			return;
+		rs.p25_end_tone = (uint8_t)value;
+		break;
+#endif
 	case UI_SET_SIG_START_PRESET:
 	case UI_SET_SIG_DMR ... UI_SET_SIG_STEP:	// a job in ui_svc_storage.c (the settings area's record), which sets them
 		return;

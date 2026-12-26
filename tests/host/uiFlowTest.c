@@ -1087,6 +1087,12 @@ static const flow_t flows[] = {
 	  "screen=group shows=APX-style", 15, false },
 	{ "S start preset XTS style", "", "ok 7 up up ok down down down down down down down down down ok ok",
 	  "screen=group shows=XTS-style", 16, false },
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	{ "S P25 local start tone", "", "ok 7 up up ok down down down down down down down down down down ok ok ok",
+	  "screen=group shows=P25_start_tone shows=APX-style", 18, false },
+	{ "S P25 local end tone", "", "ok 7 up up ok down down down down down down down down down down down ok ok",
+	  "screen=group shows=P25_end_tone shows=APX-style", 18, false },
+#endif
 	// An action row's id is a number of its own: with Mic AGC on, "Idle steps" (id 13) must not show Mic gain's "AGC"
 	{ "S signaling tones with Mic AGC on: no AGC on the steps rows", "ok 7 3 down down down down down ok back back back back",
 	  "ok 7 up up ok down down down down down down down down", "screen=group shows=Idle_steps hides=AGC", 14, false },

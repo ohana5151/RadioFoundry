@@ -10624,6 +10624,132 @@ static void p25_preset_setup(sig_preset_t preset)
 	beep_reset_stats();
 }
 
+static void p25_select_local(uint8_t start_tone, uint8_t end_tone)
+{
+	CHECK(ui_svc_setting_set(UI_SET_P25_START_TONE, start_tone));
+	ui_svc_apply(UI_SET_P25_START_TONE, start_tone);
+	CHECK(ui_svc_setting_set(UI_SET_P25_END_TONE, end_tone));
+	ui_svc_apply(UI_SET_P25_END_TONE, end_tone);
+	CHECK(ui_svc_setting_get(UI_SET_P25_START_TONE) == start_tone &&
+	      ui_svc_setting_get(UI_SET_P25_END_TONE) == end_tone);
+}
+
+static void test_p25_independent_tones(void)
+{
+	beep_stats_t bs;
+	// Changing P25 settings leaves the FM/DMR record alone. A normal release sounds only after RF has ended.
+	p25_preset_setup(SIG_PRESET_OFF);
+	CHECK(ui_svc_setting_get(UI_SET_P25_START_TONE) == P25_TONE_FOLLOW_FM);
+	CHECK(ui_svc_setting_get(UI_SET_P25_END_TONE) == P25_TONE_OFF);
+	p25_select_local(P25_TONE_APX, P25_TONE_XTS);
+	CHECK(ui_svc_setting_get(UI_SET_SIG_START_PRESET) == SIG_PRESET_OFF);
+	CHECK(!ui_svc_setting_set(UI_SET_P25_END_TONE, P25_TONE_FOLLOW_FM));
+	CHECK(!ui_svc_setting_set(UI_SET_P25_START_TONE, 99));
+	req(RREQ_PTT, 1);
+	CHECK(sm.p25_pre_ms != 0 && !hw.keyed);
+	run(700);
+	CHECK(hw.keyed && sm.view.state == RS_TX);
+	beep_get_stats(&bs);
+	CHECK(bs.last == BEEP_CUSTOM && bs.blocks > 0 && bs.played == 1);
+	beep_reset_stats();
+	req(RREQ_PTT, 0);
+	for (int i = 0; i < 80 && hw.keyed; i++) {
+		beep_get_stats(&bs);
+		CHECK(bs.last != BEEP_CUSTOM);
+		run(10);
+	}
+	CHECK(!hw.keyed && !fair[0].on);
+	run(400);
+	beep_get_stats(&bs);
+	CHECK(bs.last == BEEP_CUSTOM && bs.played == 1 && bs.blocks > 0);
+
+	// The start can be disabled independently of FM. End is still audible.
+	p25_preset_setup(SIG_PRESET_APX);
+	p25_select_local(P25_TONE_OFF, P25_TONE_DEFAULT);
+	req(RREQ_PTT, 1);
+	CHECK(hw.keyed && sm.p25_pre_ms == 0);
+	beep_get_stats(&bs);
+	CHECK(bs.last != BEEP_CUSTOM);
+	run(200);
+	req(RREQ_PTT, 0);
+	for (int i = 0; i < 80 && hw.keyed; i++)
+		run(10);
+	CHECK(!hw.keyed);
+	beep_get_stats(&bs);
+	CHECK(bs.last == BEEP_CUSTOM);
+	// A new PTT while the end cue drains uses the existing local pre-key hold, not a second end cue.
+	req(RREQ_PTT, 1);
+	CHECK(!hw.keyed && sm.p25_pre_ms != 0);
+	run(700);
+	CHECK(hw.keyed);
+	req(RREQ_PTT, 0);
+	run(700);
+	CHECK(!hw.keyed && fair[0].keyed_violations == 0);
+
+	// Cancel during a start cue: no actual transmission, so no end cue.
+	p25_preset_setup(SIG_PRESET_OFF);
+	p25_select_local(P25_TONE_XTS, P25_TONE_APX);
+	req(RREQ_PTT, 1);
+	run(50);
+	req(RREQ_PTT, 0);
+	run(700);
+	beep_get_stats(&bs);
+	CHECK(!hw.keyed && hw.tx_calls == 0 && bs.played == 1);
+	// A no-beep channel suppresses both local cues.
+	sm.view.ch.no_beep = true;
+	beep_reset_stats();
+	req(RREQ_PTT, 1);
+	CHECK(hw.keyed);
+	run(200);
+	req(RREQ_PTT, 0);
+	run(700);
+	beep_get_stats(&bs);
+	CHECK(!hw.keyed && bs.last != BEEP_CUSTOM);
+	// A refused PTT never announces a successful end.
+	p25_preset_setup(SIG_PRESET_OFF);
+	p25_select_local(P25_TONE_APX, P25_TONE_XTS);
+	sm.view.ch.rx_only = true;
+	req(RREQ_PTT, 1);
+	req(RREQ_PTT, 0);
+	run(700);
+	beep_get_stats(&bs);
+	CHECK(!hw.keyed && hw.tx_calls == 0 && bs.last != BEEP_CUSTOM);
+
+	// Explicit P25 presets do not affect split-frequency channels.
+	// Supply a fresh simulated settings store for the following persistence check.
+	sim_flash_create(0x40000u, &reset_map);
+	CHECK(storage_init());
+	p25_preset_setup(SIG_PRESET_OFF);
+	p25_select_local(P25_TONE_DEFAULT, P25_TONE_APX);
+	sm.view.ch.tx_hz += 12500;
+	req(RREQ_PTT, 1);
+	CHECK(hw.keyed && sm.p25_pre_ms == 0);
+	run(200);
+	req(RREQ_PTT, 0);
+	run(700);
+	beep_get_stats(&bs);
+	CHECK(!hw.keyed && bs.last != BEEP_CUSTOM);
+	// Check both persisted bytes, then reload the preferences and verify the selected values.
+	CHECK(settings_flush());
+	CHECK(SETTINGS_FIELD(p25_start_tone) == P25_TONE_DEFAULT && SETTINGS_FIELD(p25_end_tone) == P25_TONE_APX);
+	settings_init();
+	CHECK(SETTINGS_FIELD(p25_start_tone) == P25_TONE_DEFAULT && SETTINGS_FIELD(p25_end_tone) == P25_TONE_APX);
+	radio_p25_end();
+	radio_sm_init(&sm, now);
+	CHECK(sm.set.p25_start_tone == P25_TONE_DEFAULT && sm.set.p25_end_tone == P25_TONE_APX);
+	// Factory reset restores the compatibility defaults, not the previously chosen sounds.
+	CHECK(ui_svc_factory_reset());
+	storage_job_poll();
+	settings_init();
+	CHECK(SETTINGS_FIELD(p25_start_tone) == 0 && SETTINGS_FIELD(p25_end_tone) == 0);
+	aud.feed = false;
+	radio_p25_end();
+	sim_flash.map = NULL;
+	storage_init();
+	settings_init();
+	sim_flash_free();
+}
+
 static bool p25_pending_forever(void) { return true; }
 
 static void test_p25_start_presets(void)
@@ -15984,6 +16110,7 @@ int main(void)
 	test_start_presets();
 #if CONFIG_P25 && CONFIG_IMBE
 	test_p25_start_presets();
+	test_p25_independent_tones();
 #endif
 #endif
 	CHECK(rekeys == 0);	// every keying in every test above was ended before the next

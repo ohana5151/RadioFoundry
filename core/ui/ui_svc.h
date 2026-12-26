@@ -529,6 +529,7 @@ typedef enum {
 	UI_SET_SCAN_TX_DELAY_MS,	// 0 off, otherwise post-TX zone scan delay
 	UI_SET_SCAN_RX_DELAY_MS,
 	UI_SET_SCAN_MULTI_ZONE,	// radio_scan_scope_t
+	UI_SET_P25_START_TONE, UI_SET_P25_END_TONE, // local P25 simplex presets
 	UI_SET_COUNT
 } ui_setting_t;
 

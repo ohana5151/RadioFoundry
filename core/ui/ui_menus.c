@@ -7127,6 +7127,18 @@ static const tr_id_t n_sigpreset[] = {
 	TRN(VALUE_DEFAULT, "Default"), TRN(SIG_VALUE_APX_STYLE, "APX-style"),
 	TRN(SIG_VALUE_XTS_STYLE, "XTS-style"), TRN(VALUE_OFF, "Off")
 };
+#if CONFIG_P25
+static const int16_t v_p25_start[] = { P25_TONE_FOLLOW_FM, P25_TONE_OFF, P25_TONE_DEFAULT, P25_TONE_APX, P25_TONE_XTS };
+static const tr_id_t n_p25_start[] = {
+	TRN(SIG_VALUE_FOLLOW_FM, "Follow FM"), TRN(VALUE_OFF, "Off"), TRN(VALUE_DEFAULT, "Default"),
+	TRN(SIG_VALUE_APX_STYLE, "APX-style"), TRN(SIG_VALUE_XTS_STYLE, "XTS-style")
+};
+static const int16_t v_p25_end[] = { P25_TONE_OFF, P25_TONE_DEFAULT, P25_TONE_APX, P25_TONE_XTS };
+static const tr_id_t n_p25_end[] = {
+	TRN(VALUE_OFF, "Off"), TRN(VALUE_DEFAULT, "Default"),
+	TRN(SIG_VALUE_APX_STYLE, "APX-style"), TRN(SIG_VALUE_XTS_STYLE, "XTS-style")
+};
+#endif
 static const set_item_t s_sigtones[] = {
 #if CONFIG_DMR
 	LIST(TRN(SIG_ROW_DMR_START_TONE, "DMR start tone"), "talk permit roger signaling", UI_SET_SIG_DMR + SIG_EV_BEGIN, v_sigout, n_sigout),
@@ -7148,6 +7160,10 @@ static const set_item_t s_sigtones[] = {
 	ACTION(TRN(SIG_ROW_END_STEPS, "End steps"), "signaling chain frequency length pitch roger", SA_SIG_END),
 	ACTION(TRN(SIG_ROW_IDLE_STEPS, "Idle steps"), "signaling chain frequency length pitch channel free", SA_SIG_IDLE),
 	LIST(TRN(SIG_ROW_START_PRESET, "Start preset"), "talk permit Motorola APX XTS local", UI_SET_SIG_START_PRESET, v_sigpreset, n_sigpreset),
+#if CONFIG_P25
+	LIST(TRN(SIG_ROW_P25_START_TONE, "P25 start tone"), "simplex local speaker", UI_SET_P25_START_TONE, v_p25_start, n_p25_start),
+	LIST(TRN(SIG_ROW_P25_END_TONE, "P25 end tone"), "simplex local speaker", UI_SET_P25_END_TONE, v_p25_end, n_p25_end),
+#endif
 };
 #endif
 static const set_item_t s_display[] = {

@@ -762,14 +762,15 @@ edits the three chains in `settings_t` (the `sig-chain` screen, [ui.md](ui.md) 2
 record with Default (both outputs default, no steps), APX-style or XTS-style (both outputs speaker only, original
 190 ms and 160 ms patterns), or Off (both outputs off, no steps). These are original sounds, not vendor samples.
 The preset name is derived from the existing record; changes to the steps or outputs show Custom. No setting
-bytes or new codeplug keys are added. Conventional P25 Phase 1 simplex (equal receive and transmit
-frequencies) uses the FM start chain only when its output is Speaker: the radio checks transmit
-permissions and provider readiness, plays the local cue before preparing the air transmission,
-then waits for the speaker queue to drain and a 60 ms quiet guard before keying. PTT must stay
-held; release or retune cancels the pending key-up, and a queue still busy at 1500 ms refuses TX.
-The existing checks are repeated before keying. Default, Off, no-beep channels, split-frequency
-P25, trunked P25, Phase 2, NXDN and YSF retain their existing behavior. This cue is not a network
-grant. Only the start chain is used; no P25 end or idle signaling is added.
+bytes or new codeplug keys are added. Conventional P25 Phase 1 simplex (equal receive and transmit frequencies) has independent local start and end
+presets. The start defaults to Follow FM for compatibility with the earlier local cue; Off, Default (the standard
+speaker sound), APX-style and XTS-style override that choice. The end defaults to Off and offers the same four
+independent presets, with original end patterns distinct from the start patterns. The start cue uses the existing
+local pre-key hold and transmit checks; the end cue plays only after a normal PTT release and successful dekey.
+A canceled, denied or failed transmission does not produce an end cue. A recent end cue drains before a subsequent
+simplex PTT enables the microphone. The two choices are radio-local settings (the former padding bytes of the
+settings record); they are not part of the FM/DMR codeplug event records. No-beep channels, split-frequency P25,
+trunked P25, Phase 2, NXDN and YSF do not use these presets. Neither cue is a network grant or an on-air tone.
 
 The three events are also keys of the codeplug's settings area (0x0007-0x0009, [codeplug-settings.md](codeplug-settings.md)
 3.3): the outputs and the chain of an event, as one record. A key that is present holds over the radio's own copy, and a

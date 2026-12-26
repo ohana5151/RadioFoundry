@@ -213,6 +213,9 @@ void radio_settings_default(radio_settings_t *s)
 	s->beep_level = 50;
 	s->key_beep = true;
 	s->talk_permit = true;
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	s->p25_end_tone = P25_TONE_OFF;
+#endif
 	s->vox = RADIO_VOX_OFF;
 	s->vox_level = 5;
 	s->vox_tail_ms = 1500;
@@ -7583,6 +7586,7 @@ static void air_stop(radio_sm_t *sm)
 {
 #if CONFIG_P25 && CONFIG_SIG_TONES
 	sm->p25_pre_ms = 0;
+	sm->p25_end_pending = false;
 #endif
 	sm->air_retry_ms = 0;
 #if CONFIG_P25
@@ -7672,7 +7676,7 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 }
 
 #if CONFIG_P25 && CONFIG_SIG_TONES
-// Only conventional simplex, with the shared start chain explicitly set to speaker only.
+// Only conventional simplex. No P25 signaling tone has an on-air route.
 // Trunked, split-frequency and receive-only air paths retain their previous behavior.
 static bool p25_simplex(const radio_sm_t *sm)
 {
@@ -7681,16 +7685,34 @@ static bool p25_simplex(const radio_sm_t *sm)
 	       !radio_p25_trunked() && ch->rx_hz == ch->tx_hz;
 }
 
+static bool p25_local_allowed(const radio_sm_t *sm)
+{
+	return p25_simplex(sm) && !sm->host_audio && !sm->view.ch.no_beep;
+}
+
 static bool p25_start_local(const radio_sm_t *sm)
 {
-	return p25_simplex(sm) && !sm->host_audio && !sm->view.ch.no_beep &&
-	       sm->set.sig_fm[SIG_EV_BEGIN] == SIG_OUT_LOCAL;
+	return p25_local_allowed(sm) && (sm->set.p25_start_tone == P25_TONE_FOLLOW_FM ?
+	       sm->set.sig_fm[SIG_EV_BEGIN] == SIG_OUT_LOCAL : sm->set.p25_start_tone >= P25_TONE_DEFAULT);
+}
+
+static void __attribute__((noinline)) p25_local_play(radio_sm_t *sm, sig_event_t ev)
+{
+	uint8_t preset = ev == SIG_EV_BEGIN ? sm->set.p25_start_tone : sm->set.p25_end_tone;
+	if (ev == SIG_EV_BEGIN && preset == P25_TONE_FOLLOW_FM) {
+		sig_local(sm, ev);
+		return;
+	}
+	beep_seg_t seg[SIG_STEPS];
+	uint8_t n = sig_p25_chain(preset, ev, seg);
+	beep_play_custom(seg, n, beep_level_now(sm), false);
 }
 
 // Wait for the speaker and its queue, then leave an acoustic guard before the microphone is enabled.
 // Unlike FM's existing hold, a stuck audio path fails closed rather than keying after a timeout.
 #define P25_PREKEY_QUIET_MS	60u
 #define P25_PREKEY_MAX_MS	1500u
+#define P25_END_CUE_GUARD_MS	400u
 
 static void p25_prekey_poll(radio_sm_t *sm, uint32_t now_ms)
 {
@@ -7719,6 +7741,7 @@ static void p25_prekey_poll(radio_sm_t *sm, uint32_t now_ms)
 	if (now_ms - sm->p25_pre_quiet_ms < P25_PREKEY_QUIET_MS)
 		return;
 	sm->p25_pre_ms = 0;
+	sm->p25_end_play_ms = 0;
 	end_reception(sm, now_ms);
 	air_key(sm, now_ms, sm->view.ch.tx_hz);
 }
@@ -7842,12 +7865,21 @@ static void __attribute__((noinline)) p25t_tick(radio_sm_t *sm, uint32_t now_ms)
 static void air_tick(radio_sm_t *sm, uint32_t now_ms)
 {
 	const radio_air_ops_t *o = air_ops(sm);
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	if (sm->p25_end_play_ms != 0 && now_ms - sm->p25_end_play_ms >= P25_END_CUE_GUARD_MS && !permit_busy())
+		sm->p25_end_play_ms = 0;
+#endif
 
 	if (air_poll(sm)) {
 		changed(sm);
 	}
 	if (sm->air_tx && o->tx_state() == AIR_TX_DONE) {
 		bool failed = o->tx_failed();
+#if CONFIG_P25 && CONFIG_SIG_TONES
+		bool end_cue = sm->p25_end_pending && sm->air_keyed && !failed && !sm->ptt &&
+			       !sm->retune_pending && sm->view.state == RS_TX && p25_local_allowed(sm);
+		sm->p25_end_pending = false;
+#endif
 		if (sm->air_keyed) {
 			sm->air_keyed = false;
 			board.radio->tx_off();
@@ -7863,6 +7895,12 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
 		air_apply(sm);
 		if (sm->view.state == RS_TX) {
 			fm_tx_end(sm, true, now_ms);	// (the transmitter is off already)
+#if CONFIG_P25 && CONFIG_SIG_TONES
+			if (end_cue && sm->set.p25_end_tone >= P25_TONE_DEFAULT && beep_level_now(sm) != 0) {
+				p25_local_play(sm, SIG_EV_END);
+				sm->p25_end_play_ms = now_ms != 0 ? now_ms : 1;
+			}
+#endif
 			if (failed) {
 				if (sm->ptt)
 					deny(sm, TXDENY_REFUSED);	// the provider's path stopped: no new key-up until released
@@ -7903,6 +7941,9 @@ static void air_poll_tx(radio_sm_t *sm, uint32_t now_ms)
 	tx_timer(sm, now_ms);
 	if (sm->view.tot_s != 0 && sm->view.tx_elapsed_ms >= (uint32_t)sm->view.tot_s * 1000) {
 		const radio_air_ops_t *o = air_ops(sm);	// a typed pointer: the stack check follows its calls
+#if CONFIG_P25 && CONFIG_SIG_TONES
+		sm->p25_end_pending = false;
+#endif
 		o->tx_abort();	// cut at once; AIR_TX_DONE follows and air_tick switches off
 		if (sm->ptt) {
 			deny(sm, TXDENY_TIMEOUT);	// until PTT is released
@@ -8032,7 +8073,11 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 #endif
 		if (!sm->air_tx) {
 #if CONFIG_P25 && CONFIG_SIG_TONES
-			if (p25_start_local(sm)) {
+			bool start_cue = p25_start_local(sm);
+			// Do not enable the microphone over the speaker's previous end cue, even with start set to Off.
+			bool end_tail = p25_simplex(sm) && sm->p25_end_play_ms != 0 &&
+					(permit_busy() || now_ms - sm->p25_end_play_ms < P25_END_CUE_GUARD_MS);
+			if (start_cue || end_tail) {
 				uint8_t why = air_key_reason(&radio_p25_air);
 				if (why != TXDENY_NONE) {
 					deny(sm, why);
@@ -8040,7 +8085,8 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 				}
 				sm->p25_pre_ms = now_ms != 0 ? now_ms : 1;
 				sm->p25_pre_quiet_ms = 0;
-				sig_local(sm, SIG_EV_BEGIN);
+				if (start_cue)
+					p25_local_play(sm, SIG_EV_BEGIN);
 				changed(sm);
 				return;
 			}
@@ -8175,6 +8221,10 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 #endif
 #if CONFIG_AIR
 	if (sm->air_tx && sm->view.state == RS_TX) {
+#if CONFIG_P25 && CONFIG_SIG_TONES
+		sm->p25_end_pending = roger && sm->air_keyed && p25_local_allowed(sm) &&
+				      sm->set.p25_end_tone >= P25_TONE_DEFAULT;
+#endif
 		const radio_air_ops_t *o = air_ops(sm);
 		o->tx_stop();	// the frame on air is finished and the end sent; air_tick ends it at done
 		return;
@@ -8999,6 +9049,12 @@ static void clamp_settings(radio_settings_t *s)
 	if (s->scan_tx_delay_ms > 10000 || (s->scan_tx_delay_ms != 0 && s->scan_tx_delay_ms < 500))
 		s->scan_tx_delay_ms = 0;
 #if CONFIG_SIG_TONES
+#if CONFIG_P25
+	if (s->p25_start_tone > P25_TONE_XTS)
+		s->p25_start_tone = P25_TONE_FOLLOW_FM;
+	if (s->p25_end_tone < P25_TONE_OFF || s->p25_end_tone > P25_TONE_XTS)
+		s->p25_end_tone = P25_TONE_OFF;
+#endif
 	for (int i = 0; i < SIG_EV_COUNT; i++) {
 		s->sig_dmr[i] = sig_out_clean(s->sig_dmr[i], (sig_event_t)i);
 		s->sig_fm[i] = sig_out_clean(s->sig_fm[i], (sig_event_t)i);
@@ -9105,6 +9161,11 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 		s->sig_dmr[i] = st->sig_dmr[i];	// 0 = default, in a record from before them; clamp_settings checks
 		s->sig_fm[i] = st->sig_fm[i];
 	}
+#if CONFIG_P25
+	s->p25_start_tone = st->p25_start_tone <= P25_TONE_XTS ? st->p25_start_tone : P25_TONE_FOLLOW_FM;
+	s->p25_end_tone = st->p25_end_tone >= P25_TONE_OFF && st->p25_end_tone <= P25_TONE_XTS ?
+			  st->p25_end_tone : P25_TONE_OFF;
+#endif
 #endif
 	if (st->rs_stored != 1) {
 		return;
@@ -9173,6 +9234,10 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 		st->sig_dmr[i] = s->sig_dmr[i];
 		st->sig_fm[i] = s->sig_fm[i];
 	}
+#if CONFIG_P25
+	st->p25_start_tone = s->p25_start_tone;
+	st->p25_end_tone = s->p25_end_tone;
+#endif
 #endif
 	st->rs_stored = 1;
 	st->roam_rssi_dbm = s->roam_rssi_dbm;

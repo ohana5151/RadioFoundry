@@ -3151,6 +3151,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	n_ct_edits = 0;
 #if CONFIG_SIG_TONES
 	ui_svc_setting_set(UI_SET_SIG_START_PRESET, SIG_PRESET_DEFAULT);
+#if CONFIG_P25
+	ui_svc_setting_set(UI_SET_P25_START_TONE, P25_TONE_FOLLOW_FM);
+	ui_svc_setting_set(UI_SET_P25_END_TONE, P25_TONE_OFF);
+#endif
 #endif
 	sim_late[UI_SET_POS_FIXED_ALT - UI_SET_RAM_COUNT] = POSITION_ALT_NONE;	// no altitude, as a radio starts
 	sim_names_reset();

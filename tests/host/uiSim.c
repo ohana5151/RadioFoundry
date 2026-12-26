@@ -173,6 +173,9 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "freq_trim_typing", "trim ok 7 up ok up ok 1 2" },
 	{ "settings_signaling", "ok 7 up up ok" },	// Settings > Signaling tones (radio-features.md 4.3)
 	{ "signaling_start_preset", "ok 7 up up ok down down down down down down down down down ok" },
+#if CONFIG_P25 && CONFIG_SIG_TONES
+	{ "signaling_p25_tones", "ok 7 up up ok down down down down down down down down down down ok ok ok down ok ok ok" },
+#endif
 	{ "signaling_steps", "ok 7 up up ok down down down down down down ok" },
 	{ "signaling_step_edit", "ok 7 up up ok down down down down down down ok ok 1 5 7 0" },
 	{ "settings_advanced", "ok 7 up ok" },

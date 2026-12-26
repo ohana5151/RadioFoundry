@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 Tactical Light project contributors
 // Copyright (c) 2026 Tactical Slate project contributors
 // The radio's own settings, kept across power cycles (docs/spec/settings-store.md): where the radio was (zone,
 // channel, VFO), the VFO's settings and the user's preferences. Stored as versioned records appended to a ring of
@@ -268,7 +269,8 @@ typedef struct {
 	// Appended in the existing second page; old records read zero (off).
 	uint32_t rs_scan_tx_delay_ms;
 	uint8_t scan_zones[SETTINGS_SCAN_ZONE_BYTES];	// bit z % 8 of byte z / 8: include zone z
-	uint8_t scan_zones_reserved[2];			// keep the settings record aligned
+	uint8_t p25_start_tone;		// was scan_zones_reserved[0]; 0 follows FM (the previous behavior)
+	uint8_t p25_end_tone;		// was scan_zones_reserved[1]; 0 means off
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

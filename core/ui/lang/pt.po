@@ -4353,6 +4353,11 @@ msgid "XTS-style"
 msgstr "Estilo XTS"
 
 #: core/ui/ui_menus.c
+msgctxt "SIG_VALUE_FOLLOW_FM"
+msgid "Follow FM"
+msgstr "Seguir FM"
+
+#: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"
 msgid "DMR start tone"
 msgstr "Tom inicial DMR"
@@ -4401,6 +4406,16 @@ msgstr "Passos livre"
 msgctxt "SIG_ROW_START_PRESET"
 msgid "Start preset"
 msgstr "Predef. inicial"
+
+#: core/ui/ui_menus.c
+msgctxt "SIG_ROW_P25_START_TONE"
+msgid "P25 start tone"
+msgstr "Tom início P25"
+
+#: core/ui/ui_menus.c
+msgctxt "SIG_ROW_P25_END_TONE"
+msgid "P25 end tone"
+msgstr "Tom fim P25"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_BRIGHTNESS"

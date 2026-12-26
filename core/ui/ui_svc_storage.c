@@ -20,6 +20,7 @@
 #include "fmt.h"	// POS_FMT_*
 #include "i18n.h"
 #include "radio/radio.h"
+#include "radio/sigtone.h"
 #include "settings/settings.h"
 #include "radio/ref_trim.h"
 #include "storage/storage.h"
@@ -245,6 +246,12 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
 		radio_get_settings(&rs);
 		return id == UI_SET_TALK_PERMIT ? rs.talk_permit : rs.scan_beep;
 #if CONFIG_SIG_TONES
+#if CONFIG_P25
+	case UI_SET_P25_START_TONE:
+	case UI_SET_P25_END_TONE:
+		radio_get_settings(&rs);
+		return id == UI_SET_P25_START_TONE ? rs.p25_start_tone : rs.p25_end_tone;
+#endif
 	case UI_SET_SIG_START_PRESET: {
 		sig_rec_t r;
 		radio_get_settings(&rs);
@@ -507,6 +514,10 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	}
 #endif
 	switch (id) {
+	case UI_SET_P25_START_TONE:
+	case UI_SET_P25_END_TONE:
+		return CONFIG_P25 && CONFIG_SIG_TONES && value <= P25_TONE_XTS &&
+		       value >= (id == UI_SET_P25_START_TONE ? P25_TONE_FOLLOW_FM : P25_TONE_OFF);
 	case UI_SET_KEY_TONES:
 	case UI_SET_TONE_VOLUME:
 	case UI_SET_TOT_S:

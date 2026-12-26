@@ -497,6 +497,8 @@ typedef struct {
 #if CONFIG_P25
 	uint32_t p25_pre_ms;		// pending simplex PTT, while the local start tone plays
 	uint32_t p25_pre_quiet_ms;	// the speaker has drained; wait for the acoustic tail
+	uint32_t p25_end_play_ms;	// a recent end cue may still be sounding on the speaker
+	bool p25_end_pending;		// a normal release of a keyed simplex transmission
 #endif
 	uint8_t fm_pre_go;		// ptt_down's second pass: 1 = the tone has played (key now), 2 = key without waiting
 #endif

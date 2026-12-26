@@ -247,15 +247,27 @@ When the keys lock by themselves and what still works while they are locked ([Ke
 and the **idle** moment when a reception ends and the channel is free again. DMR and FM are set separately. For each you
 pick where the tone sounds, and you build the tone yourself, step by step.
 
-**Start preset** at the bottom of the group cycles through Default, APX-style, XTS-style and Off. The two
+**Start preset** below the FM and DMR settings cycles through Default, APX-style, XTS-style and Off. The two
 original radio-style sounds are speaker-only and apply to FM and DMR. Selecting a preset replaces the entire
 start chain and both start outputs, but leaves end and idle tones unchanged. Default restores the original
 DMR talk permit and no FM start tone; Off silences both. If you edit the chain or outputs, the row reads Custom.
-The APX-style and XTS-style sounds are not exact Motorola tones. On conventional P25 Phase 1 simplex
-channels (equal receive and transmit frequencies), the FM Start tone Speaker setting also plays
-the selected chain locally before key-up. Default, Off and a channel with no-beep skip the cue.
-Hold PTT and wait for the transmit indicator before speaking. This is not a network grant.
-Split-frequency, trunked P25, Phase 2, NXDN and YSF are unchanged.
+The APX-style and XTS-style sounds are original approximations, not exact Motorola tones.
+
+**P25 start tone** and **P25 end tone** appear after Start preset in a P25 build. They are independent speaker-only
+cues for conventional P25 Phase 1 simplex channels (equal receive and transmit frequencies).
+
+| Choice | Start | End |
+|---|---|---|
+| Follow FM | Keeps the previous behavior: plays the FM start chain when its output is Speaker | Not available |
+| Off | No cue | No cue (default) |
+| Default | Standard local permit sound | Standard local end sound |
+| APX-style | Original rising alert | Original falling alert |
+| XTS-style | Original repeated alert | Original two-note alert |
+
+The start cue plays before the existing transmission starts; the end cue plays after the transmission has ended
+normally. The settings are saved on the radio and do not overwrite FM or DMR signaling records. The channel's
+no-beep setting and tone volume still apply. The cues are not a network grant, and they do not provide an on-air
+tone. Split-frequency, trunked P25, Phase 2, NXDN and YSF are unchanged.
 
 **Where it sounds** (DMR start tone, DMR end tone, DMR idle tone, FM start tone, FM end tone, FM idle tone):
 

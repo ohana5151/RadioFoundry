@@ -59,6 +59,33 @@ sig_preset_t sig_start_preset_get(const sig_rec_t *r)
 	return SIG_PRESET_CUSTOM;
 }
 
+#if CONFIG_P25
+// Original local end alerts, distinct from the rising/repeated start patterns.
+static const beep_seg_t p25_end_apx[] = { { 1750, 50 }, { 0, 20 }, { 1450, 50 }, { 0, 20 }, { 1150, 50 } };
+static const beep_seg_t p25_end_xts[] = { { 1500, 40 }, { 0, 20 }, { 1100, 60 } };
+
+uint8_t sig_p25_chain(uint8_t preset, sig_event_t ev, beep_seg_t out[SIG_STEPS])
+{
+	if (preset == P25_TONE_DEFAULT) {
+		const beep_seg_t *src = ev == SIG_EV_BEGIN ? s_permit : s_end;
+		uint8_t n = ev == SIG_EV_BEGIN ? sizeof s_permit / sizeof s_permit[0] : sizeof s_end / sizeof s_end[0];
+		memcpy(out, src, n * sizeof *out);
+		return n;
+	}
+	if (preset != P25_TONE_APX && preset != P25_TONE_XTS)
+		return 0;
+	if (ev == SIG_EV_BEGIN) {
+		const sig_rec_t *r = preset == P25_TONE_APX ? &start_apx : &start_xts;
+		return sig_chain(r->hz, r->ms10, ev, out);
+	}
+	const beep_seg_t *src = preset == P25_TONE_APX ? p25_end_apx : p25_end_xts;
+	uint8_t n = preset == P25_TONE_APX ? sizeof p25_end_apx / sizeof p25_end_apx[0] :
+					   sizeof p25_end_xts / sizeof p25_end_xts[0];
+	memcpy(out, src, n * sizeof *out);
+	return n;
+}
+#endif
+
 // The outputs a record may hold: what the menu offers (an end of reception has no air copy), so a value the radio
 // would change reads as absent instead
 static bool rec_out_ok(uint8_t out, sig_event_t ev)

@@ -4355,6 +4355,11 @@ msgid "XTS-style"
 msgstr "XTS 风格"
 
 #: core/ui/ui_menus.c
+msgctxt "SIG_VALUE_FOLLOW_FM"
+msgid "Follow FM"
+msgstr "跟随 FM"
+
+#: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"
 msgid "DMR start tone"
 msgstr "DMR 起始音"
@@ -4403,6 +4408,16 @@ msgstr "空闲步骤"
 msgctxt "SIG_ROW_START_PRESET"
 msgid "Start preset"
 msgstr "起始预设"
+
+#: core/ui/ui_menus.c
+msgctxt "SIG_ROW_P25_START_TONE"
+msgid "P25 start tone"
+msgstr "P25 开始提示音"
+
+#: core/ui/ui_menus.c
+msgctxt "SIG_ROW_P25_END_TONE"
+msgid "P25 end tone"
+msgstr "P25 结束提示音"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_BRIGHTNESS"
