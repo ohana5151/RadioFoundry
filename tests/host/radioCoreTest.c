@@ -10634,6 +10634,57 @@ static void p25_select_local(uint8_t start_tone, uint8_t end_tone)
 	      ui_svc_setting_get(UI_SET_P25_END_TONE) == end_tone);
 }
 
+// The driver replaces its callback on start. Local cues must not take the PCM stream from IMBE,
+// whether the stream was started by an earlier reception or transmission.
+static void test_p25_tones_keep_voice_stream(void)
+{
+	for (int mode = 0; mode <= CONFIG_VFO; mode++) {
+		for (uint8_t preset = P25_TONE_DEFAULT; preset <= P25_TONE_XTS; preset++) {
+			imbe_voice_stats_t before, after;
+			beep_stats_t bs;
+
+			p25_preset_setup(SIG_PRESET_OFF);
+			if (mode) {
+				req(RREQ_VFO, 1);
+				req(RREQ_VFO_SET, 446100000);
+				req(RREQ_MODE, RADIO_MODE_P25);
+				CHECK(sm.view.vfo && sm.view.ch.mode == RADIO_MODE_P25);
+			}
+			p25_select_local(preset, preset);
+			far_begin(P25_NAC_DEFAULT, 1001, false, 1);
+			far_call(600);
+			run(500);
+			imbeVoiceGetStats(&before);
+			CHECK(imbeVoiceStreaming() && aud.started && aud.cb == imbeVoiceAudioBlock && before.rx_frames > 0);
+
+			beep_reset_stats();
+			req(RREQ_PTT, 1);
+			CHECK(sm.p25_pre_ms != 0 && aud.cb == imbeVoiceAudioBlock);
+			run(700);
+			CHECK(hw.keyed && aud.cb == imbeVoiceAudioBlock);
+			imbeVoiceGetStats(&after);
+			CHECK(after.tx_encoded > before.tx_encoded);
+			req(RREQ_PTT, 0);
+			for (int i = 0; i < 80 && hw.keyed; i++)
+				run(10);
+			run(500);
+			CHECK(!hw.keyed && aud.started && aud.cb == imbeVoiceAudioBlock);
+			beep_get_stats(&bs);
+			CHECK(bs.played == 2 && bs.shared == 2 && bs.blocks > 0);
+			CHECK(fair[0].keyed_violations == 0);
+
+			imbeVoiceGetStats(&before);
+			far_call(600);
+			run(500);
+			imbeVoiceGetStats(&after);
+			CHECK(after.rx_frames > before.rx_frames && aud.cb == imbeVoiceAudioBlock);
+			far_stop();
+			radio_p25_end();
+			aud.feed = false;
+		}
+	}
+}
+
 static void test_p25_independent_tones(void)
 {
 	beep_stats_t bs;
@@ -16110,6 +16161,7 @@ int main(void)
 	test_start_presets();
 #if CONFIG_P25 && CONFIG_IMBE
 	test_p25_start_presets();
+	test_p25_tones_keep_voice_stream();
 	test_p25_independent_tones();
 #endif
 #endif

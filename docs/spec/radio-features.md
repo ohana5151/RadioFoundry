@@ -768,7 +768,9 @@ speaker sound), APX-style and XTS-style override that choice. The end defaults t
 independent presets, with original end patterns distinct from the start patterns. The start cue uses the existing
 local pre-key hold and transmit checks; the end cue plays only after a normal PTT release and successful dekey.
 A canceled, denied or failed transmission does not produce an end cue. A recent end cue drains before a subsequent
-simplex PTT enables the microphone. The two choices are radio-local settings (the former padding bytes of the
+simplex PTT enables the microphone. Like other local beeps, both cues mix into an active IMBE voice stream without
+replacing its audio callback; they open their own stream only when no voice stream is running. The two choices are
+radio-local settings (the former padding bytes of the
 settings record); they are not part of the FM/DMR codeplug event records. No-beep channels, split-frequency P25,
 trunked P25, Phase 2, NXDN and YSF do not use these presets. Neither cue is a network grant or an on-air tone.
 

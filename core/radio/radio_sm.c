@@ -7705,7 +7705,8 @@ static void __attribute__((noinline)) p25_local_play(radio_sm_t *sm, sig_event_t
 	}
 	beep_seg_t seg[SIG_STEPS];
 	uint8_t n = sig_p25_chain(preset, ev, seg);
-	beep_play_custom(seg, n, beep_level_now(sm), false);
+	// Preserve the IMBE callback when the voice stream is already running.
+	beep_play_custom(seg, n, beep_level_now(sm), beep_shared_now());
 }
 
 // Wait for the speaker and its queue, then leave an acoustic guard before the microphone is enabled.
