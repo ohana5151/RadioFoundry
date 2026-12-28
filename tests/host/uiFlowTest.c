@@ -14,6 +14,7 @@
 #include <string.h>
 #include "sim/ui_sim.h"
 #include "ui/ui_app.h"
+#include "ui/ui_svc.h"
 #include "ui/ui_screens.h"
 #include "ui/gfx.h"
 #include "ui/i18n.h"
@@ -2866,8 +2867,47 @@ static int check_satellite_path_endpoint_colors(void)
 }
 #endif
 
+#ifdef DM32_OUTDOOR_BOOST
+static int check_outdoor_boost(void)
+{
+	char err[300];
+	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
+	// Pick 80% through the existing display menu; wrap from Brightness through Language to Outdoor boost.
+	if (!sim_run("ok 7 2 ok down down ok up up", err, sizeof err) ||
+	    strcmp(ui_app_focus_label(), "Outdoor boost") != 0 || ui_app_brightness() != 80 ||
+	    ui_app_outdoor_boost()) {
+		printf("FAIL outdoor boost setup: %s\n", err);
+		return 1;
+	}
+	int32_t dim_off = ui_svc_setting_get(UI_SET_BACKLIGHT_S);
+	int32_t theme = ui_svc_setting_get(UI_SET_THEME);
+	if (!sim_run("ok", err, sizeof err) || !ui_app_outdoor_boost() || ui_app_brightness() != 100 ||
+	    ui_svc_setting_get(UI_SET_BRIGHTNESS) != 80 || ui_svc_setting_get(UI_SET_BACKLIGHT_S) != dim_off ||
+	    ui_svc_setting_get(UI_SET_THEME) != theme) {
+		printf("FAIL outdoor boost on: %s\n", err);
+		return 1;
+	}
+	if (!sim_run("ok", err, sizeof err) || ui_app_outdoor_boost() || ui_app_brightness() != 80 ||
+	    ui_svc_setting_get(UI_SET_BACKLIGHT_S) != dim_off || ui_svc_setting_get(UI_SET_THEME) != theme) {
+		printf("FAIL outdoor boost off: %s\n", err);
+		return 1;
+	}
+	ui_app_toggle_outdoor_boost();
+	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
+	if (ui_app_outdoor_boost()) {
+		printf("FAIL outdoor boost survived initialization\n");
+		return 1;
+	}
+	return 0;
+}
+#endif
+
 int main(void)
 {
+#ifdef DM32_OUTDOOR_BOOST
+	if (check_outdoor_boost() != 0)
+		return 1;
+#endif
 	if (check_name_is_id() != 0)
 		return 1;
 #if CONFIG_SATELLITE_TLE

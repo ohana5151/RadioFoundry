@@ -70,6 +70,9 @@ static uint32_t volbar_until;
 static int8_t knob_seen;		// the knob's last level (percent) the UI saw, -1 = none yet: no bar for the first
 static int8_t knob_b_seen;		// the same for a second knob (side B's, radio_view_t.volume_b)
 static bool dirty = true;
+#ifdef DM32_OUTDOOR_BOOST
+static bool outdoor_boost;	// Session only: never writes brightness, timeout, theme or settings storage.
+#endif
 static uint32_t draws;
 static bool has_quick_key, has_context_key;
 // Long QUICK or long Back unlocks the keys. A radio with neither (side keys only) is never locked by auto lock: only a
@@ -2154,6 +2157,9 @@ void ui_app_init(const radio_view_t *v)
 	ui_svc_selected_view(NULL);
 #endif
 	memset(&ui_st, 0, sizeof ui_st);
+#ifdef DM32_OUTDOOR_BOOST
+	outdoor_boost = false;
+#endif
 	ui_st.volbar = -1;
 	ui_st.volbar_b = -1;
 	knob_seen = -1;
@@ -2202,7 +2208,25 @@ void ui_app_init(const radio_view_t *v)
 	dirty = true;
 }
 
-uint8_t ui_app_brightness(void) { return ui_st.brightness; }
+uint8_t ui_app_brightness(void)
+{
+#ifdef DM32_OUTDOOR_BOOST
+	if (outdoor_boost)
+		return 100;
+#endif
+	return ui_st.brightness;
+}
+
+#ifdef DM32_OUTDOOR_BOOST
+bool ui_app_outdoor_boost(void) { return outdoor_boost; }
+
+bool ui_app_toggle_outdoor_boost(void)
+{
+	outdoor_boost = !outdoor_boost;
+	dirty = true;
+	return outdoor_boost;
+}
+#endif
 
 #if CONFIG_BACKLIGHT_TEST
 // The backlight tests hold the light: the UI task's dim and off times and key wake-ups leave it alone while held

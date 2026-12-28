@@ -10,6 +10,7 @@
 #include "board.h"
 #include "app/image_stamp.h"
 #include "ui_nav.h"
+#include "ui_app.h"
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
 #include "ui_screens.h"
@@ -6819,7 +6820,8 @@ static const ui_scr_def_t tools_screen = {
 
 typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
 enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_HARDWARE, SA_FIXED_POS,
-	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_BLUETOOTH, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE, SA_SCAN_ZONES };	// signaling tone steps, by sig_event_t
+	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_BLUETOOTH, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE, SA_SCAN_ZONES,
+	SA_OUTDOOR_BOOST };	// signaling tone steps, by sig_event_t
 
 typedef struct {
 	tr_id_t name;			// TRN; TR_NONE for a key's row (set_name)
@@ -7180,6 +7182,9 @@ static const set_item_t s_display[] = {
 #if CONFIG_DMR
 	TOGGLE(TRN(SET_LABEL_TG_NAME_FIRST, "Talkgroup name first"), "talk line label TG number Home",
 		UI_SET_LABEL_FIRST),
+#endif
+#ifdef DM32_OUTDOOR_BOOST
+	ACTION(TRX(SET_LABEL_OUTDOOR_BOOST, "Outdoor boost"), "sunlight brightness full backlight", SA_OUTDOOR_BOOST),
 #endif
 	// Last, so the rows above keep their places; its search words are "language" in other languages, for a user who
 	// can't read the English
@@ -7969,6 +7974,10 @@ static void group_item(uint16_t i, ui_item_t *it)
 		set_value_text(s, edit ? set_value : ui_svc_setting_get(s->id), it->value, sizeof it->value);
 	else if (s->id == SA_LANGUAGE)
 		str_copy(it->value, sizeof it->value, lang_name(lang_current()));
+#ifdef DM32_OUTDOOR_BOOST
+	else if (s->id == SA_OUTDOOR_BOOST)
+		str_copy(it->value, sizeof it->value, ui_app_outdoor_boost() ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+#endif
 #if CONFIG_SIG_TONES
 	else if (s->id >= SA_SIG_BEGIN && s->id <= SA_SIG_IDLE)
 		sc_summary(it->value, sizeof it->value, (uint8_t)(s->id - SA_SIG_BEGIN));
@@ -8058,6 +8067,13 @@ static void group_select(uint16_t i, bool hold)
 		case SA_MY_RADIO: ui_push(SCR_DMR_ID, 0); break;
 		case SA_RESET: ui_push(SCR_CONFIRM, 0); break;
 		case SA_LANGUAGE: ui_push(SCR_LANGUAGE, 0); break;
+#ifdef DM32_OUTDOOR_BOOST
+		case SA_OUTDOOR_BOOST:
+			ui_toast(ui_app_toggle_outdoor_boost() ?
+				tr(TRX(TOAST_OUTDOOR_BOOST_ON, "Outdoor boost on")) :
+				tr(TRX(TOAST_OUTDOOR_BOOST_OFF, "Outdoor boost off")));
+			break;
+#endif
 #if CONFIG_SCAN_MULTI_ZONE
 		case SA_SCAN_ZONES: ui_push(SCR_SCAN_ZONES, 0); break;
 #endif

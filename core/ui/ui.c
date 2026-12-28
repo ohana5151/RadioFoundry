@@ -126,6 +126,12 @@ static uint8_t backlight_wake(void)
 
 static uint8_t backlight_target(uint32_t now)
 {
+#ifdef DM32_OUTDOOR_BOOST
+	// Treat the display as awake without changing the stored dim/off times.
+	// backlight_wake still passes through the existing low/critical-battery cap.
+	if (ui_app_outdoor_boost())
+		return backlight_wake();
+#endif
 	uint32_t idle = input_idle_ms();
 	uint32_t since_radio = now - radio_active_ms;
 	if (since_radio < idle)
