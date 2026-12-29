@@ -516,7 +516,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	switch (id) {
 	case UI_SET_P25_START_TONE:
 	case UI_SET_P25_END_TONE:
-		return CONFIG_P25 && CONFIG_SIG_TONES && value <= P25_TONE_XTS &&
+		return CONFIG_P25 && CONFIG_SIG_TONES && value <= P25_TONE_LAST &&
 		       value >= (id == UI_SET_P25_START_TONE ? P25_TONE_FOLLOW_FM : P25_TONE_OFF);
 	case UI_SET_KEY_TONES:
 	case UI_SET_TONE_VOLUME:
@@ -1170,7 +1170,7 @@ static bool tone_post(uint16_t key, bool on)
 static sig_event_t sig_event_of(uint8_t id, int32_t value)
 {
 	unsigned ev = SIG_EV_COUNT;
-	if (id == UI_SET_SIG_START_PRESET && value >= SIG_PRESET_DEFAULT && value <= SIG_PRESET_OFF)
+	if (id == UI_SET_SIG_START_PRESET && sig_start_preset_valid(value))
 		ev = SIG_EV_BEGIN;
 	else if (id >= UI_SET_SIG_DMR && id <= UI_SET_SIG_DMR_LAST)
 		ev = id - UI_SET_SIG_DMR;

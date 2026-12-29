@@ -16,13 +16,26 @@
 static const beep_seg_t s_permit[] = { { 1600, 50 }, { 0, 40 }, { 1600, 50 } };
 static const beep_seg_t s_end[] = { { 1200, 50 }, { 0, 30 }, { 900, 70 } };
 
-// Original short alert patterns inspired by the two radio families, not recordings or exact vendor tones.
-// Both fit the DMR pre-key hold, including a short audio lead-in.
+// Original short radio alert patterns, not recordings or exact vendor tones.
+// All fit the DMR pre-key hold, including a short audio lead-in.
 static const sig_rec_t start_apx = {
 	SIG_OUT_LOCAL, SIG_OUT_LOCAL, { 1150, 0, 1450, 0, 1750 }, { 5, 2, 5, 2, 5 }
 };
 static const sig_rec_t start_xts = {
 	SIG_OUT_LOCAL, SIG_OUT_LOCAL, { 1500, 0, 1500, 0, 1500 }, { 4, 2, 4, 2, 4 }
+};
+// These four match the project's approved original audio previews.
+static const sig_rec_t start_mototrbo = {
+	SIG_OUT_LOCAL, SIG_OUT_LOCAL, { 1660, 0, 1980 }, { 4, 2, 6 }
+};
+static const sig_rec_t start_saber = {
+	SIG_OUT_LOCAL, SIG_OUT_LOCAL, { 1380, 0, 1160 }, { 4, 3, 7 }
+};
+static const sig_rec_t start_classic = {
+	SIG_OUT_LOCAL, SIG_OUT_LOCAL, { 1550 }, { 10 }
+};
+static const sig_rec_t start_kenwood = {
+	SIG_OUT_LOCAL, SIG_OUT_LOCAL, { 1280, 0, 1920 }, { 6, 3, 9 }
 };
 
 bool sig_start_preset(sig_rec_t *r, int32_t preset)
@@ -37,6 +50,18 @@ bool sig_start_preset(sig_rec_t *r, int32_t preset)
 	case SIG_PRESET_XTS:
 		*r = start_xts;
 		return true;
+	case SIG_PRESET_MOTOTRBO:
+		*r = start_mototrbo;
+		return true;
+	case SIG_PRESET_SABER:
+		*r = start_saber;
+		return true;
+	case SIG_PRESET_CLASSIC:
+		*r = start_classic;
+		return true;
+	case SIG_PRESET_KENWOOD:
+		*r = start_kenwood;
+		return true;
 	case SIG_PRESET_OFF:
 		memset(r, 0, sizeof *r);
 		r->dmr = r->fm = SIG_OUT_OFF;
@@ -49,8 +74,9 @@ bool sig_start_preset(sig_rec_t *r, int32_t preset)
 sig_preset_t sig_start_preset_get(const sig_rec_t *r)
 {
 	sig_rec_t p;
-	for (int32_t i = SIG_PRESET_DEFAULT; i <= SIG_PRESET_OFF; i++) {
-		sig_start_preset(&p, i);
+	for (int32_t i = SIG_PRESET_DEFAULT; i < SIG_PRESET_COUNT; i++) {
+		if (!sig_start_preset(&p, i))
+			continue;
 		if (p.dmr == r->dmr && p.fm == r->fm &&
 		    memcmp(p.hz, r->hz, sizeof p.hz) == 0 &&
 		    memcmp(p.ms10, r->ms10, sizeof p.ms10) == 0)
@@ -63,6 +89,10 @@ sig_preset_t sig_start_preset_get(const sig_rec_t *r)
 // Original local end alerts, distinct from the rising/repeated start patterns.
 static const beep_seg_t p25_end_apx[] = { { 1750, 50 }, { 0, 20 }, { 1450, 50 }, { 0, 20 }, { 1150, 50 } };
 static const beep_seg_t p25_end_xts[] = { { 1500, 40 }, { 0, 20 }, { 1100, 60 } };
+static const beep_seg_t p25_end_mototrbo[] = { { 1330, 60 } };
+static const beep_seg_t p25_end_saber[] = { { 1160, 70 }, { 0, 20 }, { 850, 60 } };
+static const beep_seg_t p25_end_classic[] = { { 1020, 40 }, { 0, 20 }, { 1020, 40 } };
+static const beep_seg_t p25_end_kenwood[] = { { 1280, 110 } };
 
 uint8_t sig_p25_chain(uint8_t preset, sig_event_t ev, beep_seg_t out[SIG_STEPS])
 {
@@ -72,15 +102,22 @@ uint8_t sig_p25_chain(uint8_t preset, sig_event_t ev, beep_seg_t out[SIG_STEPS])
 		memcpy(out, src, n * sizeof *out);
 		return n;
 	}
-	if (preset != P25_TONE_APX && preset != P25_TONE_XTS)
-		return 0;
-	if (ev == SIG_EV_BEGIN) {
-		const sig_rec_t *r = preset == P25_TONE_APX ? &start_apx : &start_xts;
-		return sig_chain(r->hz, r->ms10, ev, out);
+	const sig_rec_t *r;
+	const beep_seg_t *src;
+	uint8_t n;
+#define PICK_TONE(name) r = &start_##name; src = p25_end_##name; n = sizeof p25_end_##name / sizeof p25_end_##name[0]
+	switch (preset) {
+	case P25_TONE_APX: PICK_TONE(apx); break;
+	case P25_TONE_XTS: PICK_TONE(xts); break;
+	case P25_TONE_MOTOTRBO: PICK_TONE(mototrbo); break;
+	case P25_TONE_SABER: PICK_TONE(saber); break;
+	case P25_TONE_CLASSIC: PICK_TONE(classic); break;
+	case P25_TONE_KENWOOD: PICK_TONE(kenwood); break;
+	default: return 0;
 	}
-	const beep_seg_t *src = preset == P25_TONE_APX ? p25_end_apx : p25_end_xts;
-	uint8_t n = preset == P25_TONE_APX ? sizeof p25_end_apx / sizeof p25_end_apx[0] :
-					   sizeof p25_end_xts / sizeof p25_end_xts[0];
+#undef PICK_TONE
+	if (ev == SIG_EV_BEGIN)
+		return sig_chain(r->hz, r->ms10, ev, out);
 	memcpy(out, src, n * sizeof *out);
 	return n;
 }

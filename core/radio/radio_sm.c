@@ -9051,9 +9051,9 @@ static void clamp_settings(radio_settings_t *s)
 		s->scan_tx_delay_ms = 0;
 #if CONFIG_SIG_TONES
 #if CONFIG_P25
-	if (s->p25_start_tone > P25_TONE_XTS)
+	if (s->p25_start_tone > P25_TONE_LAST)
 		s->p25_start_tone = P25_TONE_FOLLOW_FM;
-	if (s->p25_end_tone < P25_TONE_OFF || s->p25_end_tone > P25_TONE_XTS)
+	if (s->p25_end_tone < P25_TONE_OFF || s->p25_end_tone > P25_TONE_LAST)
 		s->p25_end_tone = P25_TONE_OFF;
 #endif
 	for (int i = 0; i < SIG_EV_COUNT; i++) {
@@ -9163,8 +9163,8 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 		s->sig_fm[i] = st->sig_fm[i];
 	}
 #if CONFIG_P25
-	s->p25_start_tone = st->p25_start_tone <= P25_TONE_XTS ? st->p25_start_tone : P25_TONE_FOLLOW_FM;
-	s->p25_end_tone = st->p25_end_tone >= P25_TONE_OFF && st->p25_end_tone <= P25_TONE_XTS ?
+	s->p25_start_tone = st->p25_start_tone <= P25_TONE_LAST ? st->p25_start_tone : P25_TONE_FOLLOW_FM;
+	s->p25_end_tone = st->p25_end_tone >= P25_TONE_OFF && st->p25_end_tone <= P25_TONE_LAST ?
 			  st->p25_end_tone : P25_TONE_OFF;
 #endif
 #endif

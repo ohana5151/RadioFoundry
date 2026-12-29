@@ -4060,6 +4060,26 @@ msgid "Tactical Light"
 msgstr "Tactical Light"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_BOLD_DAY"
+msgid "Bold Day"
+msgstr "Bold Day"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_BOLD_NIGHT"
+msgid "Bold Night"
+msgstr "Bold Night"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_TACTICAL_AMBER"
+msgid "Tactical Amber"
+msgstr "Tactical Amber"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_BOLD_CONTRAST"
+msgid "Bold Contrast"
+msgstr "Bold Contrast"
+
+#: core/ui/ui_menus.c
 msgctxt "VALUE_DEFAULT"
 msgid "Default"
 msgstr "默认"
@@ -4903,6 +4923,11 @@ msgstr "本机无振动马达"
 msgctxt "SET_WHY_COLOR_SCREENS_ONLY"
 msgid "Colors are for color screens"
 msgstr "颜色仅用于彩屏"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_WHY_AMBER_ONLY"
+msgid "Amber theme: amber only"
+msgstr "金色主题：仅金色"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_WHY_NIGHT_RED_ONLY"

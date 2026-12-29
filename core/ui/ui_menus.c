@@ -6861,13 +6861,15 @@ static const tr_id_t n_backlight[] = { TRX(SET_VALUE_BACKLIGHT_5S_20S, "5s/20s")
 #if CONFIG_UI_COLOR
 static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT,
 #if CONFIG_UI_TACTICAL_SLATE
-	UI_THEME_TACTICAL_SLATE,
+	UI_THEME_TACTICAL_SLATE, UI_THEME_BOLD_DAY, UI_THEME_BOLD_NIGHT, UI_THEME_TACTICAL_AMBER, UI_THEME_BOLD_CONTRAST,
 #endif
 };
 static const tr_id_t n_theme[] = { TRN(SET_VALUE_THEME_DARK, "Dark"), TRN(SET_VALUE_THEME_LIGHT, "Light"),
 	TRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast"), TRN(SET_VALUE_THEME_NIGHT, "Night (red)"),
 #if CONFIG_UI_TACTICAL_SLATE
 	TRN(SET_VALUE_THEME_TACTICAL_SLATE, "Tactical Light"),
+	TRN(SET_VALUE_THEME_BOLD_DAY, "Bold Day"), TRN(SET_VALUE_THEME_BOLD_NIGHT, "Bold Night"),
+	TRN(SET_VALUE_THEME_TACTICAL_AMBER, "Tactical Amber"), TRN(SET_VALUE_THEME_BOLD_CONTRAST, "Bold Contrast"),
 #endif
 };
 static const int16_t v_accent[] = { UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL,
@@ -7124,23 +7126,30 @@ static const set_item_t s_sound[] = {
 #if CONFIG_SIG_TONES
 // Settings > Signaling tones: where each event sounds, then a row per event that opens its chain's steps (SCR_SIG_CHAIN:
 // a step is a frequency and a length; a step of 0 ms ends the chain and no step is the event's standard sound)
-static const int16_t v_sigpreset[] = { SIG_PRESET_DEFAULT, SIG_PRESET_APX, SIG_PRESET_XTS, SIG_PRESET_OFF };
+// The radio-family names serve as short preset labels in every language.
+#define EXTRA_PRESET_NAMES TRX(SIG_VALUE_MOTOTRBO, "MOTOTRBO"), TRX(SIG_VALUE_SABER, "ASTRO Saber"), \
+	TRX(SIG_VALUE_CLASSIC, "Classic Moto"), TRX(SIG_VALUE_KENWOOD, "Kenwood NX")
+static const int16_t v_sigpreset[] = { SIG_PRESET_DEFAULT, SIG_PRESET_APX, SIG_PRESET_XTS, SIG_PRESET_OFF,
+	SIG_PRESET_MOTOTRBO, SIG_PRESET_SABER, SIG_PRESET_CLASSIC, SIG_PRESET_KENWOOD };
 static const tr_id_t n_sigpreset[] = {
 	TRN(VALUE_DEFAULT, "Default"), TRN(SIG_VALUE_APX_STYLE, "APX-style"),
-	TRN(SIG_VALUE_XTS_STYLE, "XTS-style"), TRN(VALUE_OFF, "Off")
+	TRN(SIG_VALUE_XTS_STYLE, "XTS-style"), TRN(VALUE_OFF, "Off"), EXTRA_PRESET_NAMES
 };
 #if CONFIG_P25
-static const int16_t v_p25_start[] = { P25_TONE_FOLLOW_FM, P25_TONE_OFF, P25_TONE_DEFAULT, P25_TONE_APX, P25_TONE_XTS };
+static const int16_t v_p25_start[] = { P25_TONE_FOLLOW_FM, P25_TONE_OFF, P25_TONE_DEFAULT, P25_TONE_APX, P25_TONE_XTS,
+	P25_TONE_MOTOTRBO, P25_TONE_SABER, P25_TONE_CLASSIC, P25_TONE_KENWOOD };
 static const tr_id_t n_p25_start[] = {
 	TRN(SIG_VALUE_FOLLOW_FM, "Follow FM"), TRN(VALUE_OFF, "Off"), TRN(VALUE_DEFAULT, "Default"),
-	TRN(SIG_VALUE_APX_STYLE, "APX-style"), TRN(SIG_VALUE_XTS_STYLE, "XTS-style")
+	TRN(SIG_VALUE_APX_STYLE, "APX-style"), TRN(SIG_VALUE_XTS_STYLE, "XTS-style"), EXTRA_PRESET_NAMES
 };
-static const int16_t v_p25_end[] = { P25_TONE_OFF, P25_TONE_DEFAULT, P25_TONE_APX, P25_TONE_XTS };
+static const int16_t v_p25_end[] = { P25_TONE_OFF, P25_TONE_DEFAULT, P25_TONE_APX, P25_TONE_XTS,
+	P25_TONE_MOTOTRBO, P25_TONE_SABER, P25_TONE_CLASSIC, P25_TONE_KENWOOD };
 static const tr_id_t n_p25_end[] = {
 	TRN(VALUE_OFF, "Off"), TRN(VALUE_DEFAULT, "Default"),
-	TRN(SIG_VALUE_APX_STYLE, "APX-style"), TRN(SIG_VALUE_XTS_STYLE, "XTS-style")
+	TRN(SIG_VALUE_APX_STYLE, "APX-style"), TRN(SIG_VALUE_XTS_STYLE, "XTS-style"), EXTRA_PRESET_NAMES
 };
 #endif
+#undef EXTRA_PRESET_NAMES
 static const set_item_t s_sigtones[] = {
 #if CONFIG_DMR
 	LIST(TRN(SIG_ROW_DMR_START_TONE, "DMR start tone"), "talk permit roger signaling", UI_SET_SIG_DMR + SIG_EV_BEGIN, v_sigout, n_sigout),
@@ -7910,6 +7919,10 @@ static const char *set_why_not(const set_item_t *s)
 	case UI_SET_STRIP:
 		if (board.display != NULL && board.display->bpp == 1)
 			return TR(SET_WHY_COLOR_SCREENS_ONLY, "Colors are for color screens");
+#if CONFIG_UI_TACTICAL_SLATE
+		if (s->id == UI_SET_ACCENT && ui_svc_setting_get(UI_SET_THEME) == UI_THEME_TACTICAL_AMBER)
+			return TR(SET_WHY_AMBER_ONLY, "Amber theme: amber only");
+#endif
 		// Night shows red only: its highlight is always its own red (ui_screens.c accent_apply)
 		return s->id == UI_SET_ACCENT && ui_svc_setting_get(UI_SET_THEME) == UI_THEME_NIGHT ?
 			TR(SET_WHY_NIGHT_RED_ONLY, "Night theme: red only") : NULL;

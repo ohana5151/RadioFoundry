@@ -531,12 +531,12 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		break;
 #if CONFIG_P25 && CONFIG_SIG_TONES
 	case UI_SET_P25_START_TONE:
-		if (value < P25_TONE_FOLLOW_FM || value > P25_TONE_XTS)
+		if (value < P25_TONE_FOLLOW_FM || value > P25_TONE_LAST)
 			return;
 		rs.p25_start_tone = (uint8_t)value;
 		break;
 	case UI_SET_P25_END_TONE:
-		if (value < P25_TONE_OFF || value > P25_TONE_XTS)
+		if (value < P25_TONE_OFF || value > P25_TONE_LAST)
 			return;
 		rs.p25_end_tone = (uint8_t)value;
 		break;

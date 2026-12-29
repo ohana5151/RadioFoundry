@@ -4616,7 +4616,7 @@ static bool run_token(char *t, char *err, size_t len)
 
 const char *const sim_themes[SIM_THEME_COUNT] = { "dark", "light", "high_contrast", "night",
 #if CONFIG_UI_TACTICAL_SLATE
-	"tactical_slate",
+	"tactical_slate", "bold_day", "bold_night", "tactical_amber", "bold_contrast",
 #endif
 };	// ui_theme_set's order
 

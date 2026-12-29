@@ -593,7 +593,11 @@ static void test_signal_bars_visible(void)
 		int before = fails;
 		CHECK(x1 > x0);
 		CHECK(text[0] < text[1] && text[1] < text[2] && text[2] < text[3] && text[3] < text[4]);
-		if (theme == UI_THEME_HIGH_CONTRAST) {
+		if (theme == UI_THEME_HIGH_CONTRAST
+#if CONFIG_UI_TACTICAL_SLATE
+		    || theme == UI_THEME_BOLD_CONTRAST
+#endif
+		) {
 			CHECK(text[0] > 0);
 			CHECK(other == 0);
 		} else {
@@ -692,6 +696,42 @@ static void test_tactical_slate(void)
 	v.state = RS_RX;
 	ui_draw_home(&v, &st);
 	CHECK(gfx_get_pixel(gfx_width() - 1, ui_layout.channel_y) != ui_col.focus);
+	ui_theme_set(UI_THEME_DARK);
+	gfx_init(&disp);
+#endif
+}
+
+static void test_bold_palettes(void)
+{
+#if CONFIG_UI_TACTICAL_SLATE
+	hal_display_t d = disp;
+	d.width = 320; d.height = 240; d.bpp = 4;
+	d.inset_top = d.inset_bottom = d.inset_left = d.inset_right = 0;
+	d.flush_indexed = d_flush_indexed;
+	CHECK(gfx_init(&d));
+	ui_layout_init();
+	ui_accent_set(UI_ACCENT_DEFAULT);
+	for (uint8_t theme = UI_THEME_BOLD_DAY; theme <= UI_THEME_BOLD_CONTRAST; theme++) {
+		ui_theme_set(theme);
+		CHECK(ui_col.fg != ui_col.bg && ui_col.fg == ui_col.dim);
+		CHECK(ui_col.focus_fg != ui_col.focus && ui_col.strip_bg != ui_col.pill_dark_fg);
+#if CONFIG_FONT_AA
+		CHECK(ui_layout.tiny->bpp == 2 && ui_layout.small->bpp == 2 &&
+		      ui_layout.medium->bpp == 2 && ui_layout.large->bpp == 2);
+#endif
+		radio_view_t v;
+		ui_state_t st = {0};
+		base_view(&v);
+		for (unsigned state = 0; state < 3; state++) {
+			v.state = state == 0 ? RS_IDLE : state == 1 ? RS_RX : RS_TX;
+			ui_draw_home(&v, &st);
+		}
+		if (theme == UI_THEME_TACTICAL_AMBER) {
+			ui_accent_set(UI_ACCENT_BLUE);
+			CHECK(ui_col.focus == ui_col.fg && ui_col.chnum == ui_col.fg);
+			ui_accent_set(UI_ACCENT_DEFAULT);
+		}
+	}
 	ui_theme_set(UI_THEME_DARK);
 	gfx_init(&disp);
 #endif
@@ -1182,6 +1222,7 @@ int main(void)
 	test_signal_bars_visible();
 	test_night_palette();
 	test_tactical_slate();
+	test_bold_palettes();
 
 	printf(fails ? "# FAILED gfxTest: %d\n" : "# PASSED gfxTest\n", fails);
 	return fails != 0;

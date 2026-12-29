@@ -4058,6 +4058,26 @@ msgid "Tactical Light"
 msgstr "Tattico chiaro"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_BOLD_DAY"
+msgid "Bold Day"
+msgstr "Giorno grassetto"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_BOLD_NIGHT"
+msgid "Bold Night"
+msgstr "Notte grassetto"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_TACTICAL_AMBER"
+msgid "Tactical Amber"
+msgstr "Ambra tattica"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_THEME_BOLD_CONTRAST"
+msgid "Bold Contrast"
+msgstr "Contrasto grassetto"
+
+#: core/ui/ui_menus.c
 msgctxt "VALUE_DEFAULT"
 msgid "Default"
 msgstr "Predefinito"
@@ -4901,6 +4921,11 @@ msgstr "Questa radio non ha motore vibrazione"
 msgctxt "SET_WHY_COLOR_SCREENS_ONLY"
 msgid "Colors are for color screens"
 msgstr "I colori sono per schermi a colori"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_WHY_AMBER_ONLY"
+msgid "Amber theme: amber only"
+msgstr "Tema ambra: solo ambra"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_WHY_NIGHT_RED_ONLY"

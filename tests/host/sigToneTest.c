@@ -182,9 +182,56 @@ static void test_presets(void)
 		}
 	}
 	CHECK(!sig_start_preset(&r, SIG_PRESET_CUSTOM) && !sig_start_preset(&r, -1));
+	CHECK(!sig_start_preset_valid(SIG_PRESET_CUSTOM) && !sig_start_preset_valid(-1) &&
+	      !sig_start_preset_valid(SIG_PRESET_COUNT));
 	CHECK(sig_start_preset_get(&r) == SIG_PRESET_OFF);
 	r.fm = SIG_OUT_LOCAL;
 	CHECK(sig_start_preset_get(&r) == SIG_PRESET_CUSTOM);
+}
+
+static void test_extra_presets(void)
+{
+	static const struct {
+		sig_preset_t start;
+		p25_tone_t p25;
+		uint8_t ns, ne;
+		beep_seg_t s[3], e[3];
+	} cases[] = {
+		{ SIG_PRESET_MOTOTRBO, P25_TONE_MOTOTRBO, 3, 1, {{1660,40},{0,20},{1980,60}}, {{1330,60}} },
+		{ SIG_PRESET_SABER, P25_TONE_SABER, 3, 3, {{1380,40},{0,30},{1160,70}}, {{1160,70},{0,20},{850,60}} },
+		{ SIG_PRESET_CLASSIC, P25_TONE_CLASSIC, 1, 3, {{1550,100}}, {{1020,40},{0,20},{1020,40}} },
+		{ SIG_PRESET_KENWOOD, P25_TONE_KENWOOD, 3, 1, {{1280,60},{0,30},{1920,90}}, {{1280,110}} }
+	};
+	CHECK(SIG_PRESET_DEFAULT == 0 && SIG_PRESET_APX == 1 && SIG_PRESET_XTS == 2 &&
+	      SIG_PRESET_OFF == 3 && SIG_PRESET_CUSTOM == 4);
+	CHECK(P25_TONE_FOLLOW_FM == 0 && P25_TONE_OFF == 1 && P25_TONE_DEFAULT == 2 &&
+	      P25_TONE_APX == 3 && P25_TONE_XTS == 4);
+	for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+		sig_rec_t r, decoded;
+		uint8_t bytes[SIG_REC_LEN];
+		beep_seg_t chain[SIG_STEPS];
+		CHECK(sig_start_preset_valid(cases[i].start) && sig_start_preset(&r, cases[i].start));
+		CHECK(r.dmr == SIG_OUT_LOCAL && r.fm == SIG_OUT_LOCAL);
+		sig_rec_encode(&r, bytes);
+		CHECK(sig_rec_decode(bytes, SIG_REC_LEN, SIG_EV_BEGIN, &decoded));
+		CHECK(sig_start_preset_get(&decoded) == cases[i].start);
+		CHECK(sig_chain(decoded.hz, decoded.ms10, SIG_EV_BEGIN, chain) == cases[i].ns);
+		for (unsigned j = 0; j < cases[i].ns; j++)
+			CHECK(chain[j].hz == cases[i].s[j].hz && chain[j].ms == cases[i].s[j].ms);
+#if CONFIG_P25
+		CHECK(sig_p25_chain(cases[i].p25, SIG_EV_BEGIN, chain) == cases[i].ns);
+		for (unsigned j = 0; j < cases[i].ns; j++)
+			CHECK(chain[j].hz == cases[i].s[j].hz && chain[j].ms == cases[i].s[j].ms);
+		CHECK(sig_p25_chain(cases[i].p25, SIG_EV_END, chain) == cases[i].ne);
+		for (unsigned j = 0; j < cases[i].ne; j++)
+			CHECK(chain[j].hz == cases[i].e[j].hz && chain[j].ms == cases[i].e[j].ms);
+#endif
+	}
+#if CONFIG_P25
+	beep_seg_t ignored[SIG_STEPS];
+	CHECK(sig_p25_chain(P25_TONE_OFF, SIG_EV_BEGIN, ignored) == 0);
+	CHECK(sig_p25_chain(P25_TONE_LAST + 1, SIG_EV_END, ignored) == 0);
+#endif
 }
 
 static void test_gen(void)
@@ -245,6 +292,7 @@ int main(void)
 	test_chain();
 	test_rec();
 	test_presets();
+	test_extra_presets();
 	test_gen();
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures != 0;

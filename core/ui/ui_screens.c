@@ -71,6 +71,19 @@ static void accent_apply(void)
 	};
 	uint8_t a = ui_accent < UI_ACCENT_COUNT ? ui_accent : UI_ACCENT_DEFAULT;
 #if CONFIG_UI_TACTICAL_SLATE
+	// The amber palette keeps its own highlights, like the red-only Night.
+	if (ui_theme == UI_THEME_TACTICAL_AMBER) {
+		ui_col.strip_bg = ui_col.focus = ui_col.chnum = ui_col.fg;
+		ui_col.strip_warn = ui_col.focus_fg = ui_col.bg;
+		return;
+	}
+	if (a == UI_ACCENT_DEFAULT && ui_theme >= UI_THEME_BOLD_DAY && ui_theme <= UI_THEME_BOLD_CONTRAST) {
+		ui_col.strip_bg = ui_col.focus;
+		ui_col.strip_warn = RGB565(104, 48, 0);
+		ui_col.focus_fg = RGB565(0, 0, 0);
+		ui_col.chnum = ui_theme == UI_THEME_BOLD_DAY ? ui_col.priv : ui_col.focus;
+		return;
+	}
 	if (ui_theme == UI_THEME_TACTICAL_SLATE && a == UI_ACCENT_DEFAULT) {
 		ui_col.strip_bg = RGB565(232, 235, 239);
 		ui_col.strip_warn = RGB565(104, 56, 0);
@@ -155,6 +168,55 @@ void ui_theme_set(uint8_t theme)
 		ui_col.idle_fg = ui_col.fg;
 		accent_apply();
 		return;
+	} else if (theme == UI_THEME_BOLD_DAY) {
+		ui_col.bg = RGB565(255, 255, 255);
+		ui_col.fg = ui_col.dim = RGB565(17, 24, 39);
+		ui_col.line = RGB565(155, 166, 178);
+		ui_col.tx = RGB565(200, 40, 40);
+		ui_col.rx = RGB565(0, 128, 144);
+		ui_col.warn = RGB565(180, 108, 12);
+		ui_col.idle = RGB565(212, 224, 236);
+		ui_col.focus = RGB565(150, 211, 245);
+		ui_col.hint_bg = RGB565(235, 241, 246);
+		ui_col.priv = RGB565(0, 95, 145);
+		ui_col.idle_fg = ui_col.pill_dark_fg;
+		accent_apply();
+		return;
+	} else if (theme == UI_THEME_BOLD_NIGHT) {
+		ui_col.bg = RGB565(11, 20, 32);
+		ui_col.fg = ui_col.dim = RGB565(245, 249, 255);
+		ui_col.line = RGB565(63, 82, 105);
+		ui_col.tx = RGB565(255, 97, 97);
+		ui_col.rx = RGB565(71, 184, 236);
+		ui_col.warn = RGB565(255, 190, 64);
+		ui_col.idle = RGB565(65, 86, 108);
+		ui_col.focus = RGB565(71, 184, 236);
+		ui_col.hint_bg = RGB565(24, 40, 58);
+		ui_col.priv = RGB565(125, 190, 255);
+		ui_col.pill_fg = ui_col.pill_dark_fg;
+		ui_col.idle_fg = ui_col.fg;
+		accent_apply();
+		return;
+	} else if (theme == UI_THEME_TACTICAL_AMBER) {
+		ui_col.bg = RGB565(16, 16, 16);
+		ui_col.fg = ui_col.dim = RGB565(255, 181, 54);
+		ui_col.line = RGB565(112, 78, 12);
+		ui_col.tx = ui_col.warn = RGB565(255, 209, 105);
+		ui_col.rx = ui_col.priv = ui_col.fg;
+		ui_col.idle = ui_col.hint_bg = RGB565(60, 40, 8);
+		ui_col.focus = ui_col.fg;
+		ui_col.pill_fg = ui_col.pill_dark_fg;
+		ui_col.idle_fg = ui_col.fg;
+		accent_apply();
+		return;
+	} else if (theme == UI_THEME_BOLD_CONTRAST) {
+		ui_col.bg = ui_col.hint_bg = RGB565(0, 0, 0);
+		ui_col.fg = ui_col.dim = ui_col.line = ui_col.idle = RGB565(255, 255, 255);
+		ui_col.tx = RGB565(255, 96, 96);
+		ui_col.rx = ui_col.focus = RGB565(80, 234, 131);
+		ui_col.warn = RGB565(255, 224, 0);
+		ui_col.priv = RGB565(0, 255, 255);
+		ui_col.pill_fg = ui_col.pill_dark_fg;
 	}
 #endif
 	else if (theme == UI_THEME_HIGH_CONTRAST) {
@@ -459,7 +521,12 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 #endif
 	switch (st) {
 	case RS_RX: word = "RX"; pbg = ui_col.rx; pfg = ui_col.pill_dark_fg; break;
-	case RS_TX: word = v->aprs_tx ? "TX APRS" : "TX"; pbg = ui_col.tx; break;
+	case RS_TX: word = v->aprs_tx ? "TX APRS" : "TX"; pbg = ui_col.tx;
+#if CONFIG_UI_TACTICAL_SLATE
+		if (ui_theme >= UI_THEME_BOLD_DAY && ui_theme <= UI_THEME_BOLD_CONTRAST)
+			pfg = ui_col.pill_fg;
+#endif
+		break;
 	case RS_TX_DENIED: word = TR(TOP_STATE_NO_TX, "NO TX"); pbg = ui_col.warn; pfg = ui_col.pill_dark_fg; break;
 	default: break;
 	}
@@ -536,7 +603,11 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		rx -= sw + f->w / 2;
 		// High contrast has no gray for the unlit bars: they would look lit or vanish. A line under the bars keeps the
 		// icon visible with no signal
-		bool base = CONFIG_UI_COLOR && ui_theme == UI_THEME_HIGH_CONTRAST && gfx_bpp() != 1;
+		bool base = CONFIG_UI_COLOR && gfx_bpp() != 1 && (ui_theme == UI_THEME_HIGH_CONTRAST
+#if CONFIG_UI_TACTICAL_SLATE
+			|| ui_theme == UI_THEME_BOLD_CONTRAST
+#endif
+		);
 		color_t unlit = base ? sfg : filled ? ui_col.idle : ui_col.line;	// sfg: not drawn
 		gfx_icon_bars(rx, ty + f->ascent - bh - 1, sw, bh + 1, 4, rssi_bars(v->rssi_dbm), sfg, unlit);
 		if (base)

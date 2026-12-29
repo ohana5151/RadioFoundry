@@ -214,7 +214,7 @@ extern ui_colors_t ui_col;
 // on black, for eyes adapted to the dark: it has no highlight color of its own choosing
 enum { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT,
 #if CONFIG_UI_TACTICAL_SLATE
-	UI_THEME_TACTICAL_SLATE,
+	UI_THEME_TACTICAL_SLATE, UI_THEME_BOLD_DAY, UI_THEME_BOLD_NIGHT, UI_THEME_TACTICAL_AMBER, UI_THEME_BOLD_CONTRAST,
 #endif
 	UI_THEME_COUNT };
 // After ui_layout_init; a value out of range is the dark theme

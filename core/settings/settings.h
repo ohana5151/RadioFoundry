@@ -378,22 +378,39 @@ static inline void settings_set_aprs_cp_ssid(settings_t *s, uint8_t ssid_plus_1)
 static inline uint8_t settings_theme_of(uint8_t theme) { return theme & SETTINGS_SMALL_MASK; }
 // Tactical Light uses the same reserved bit as Tactical Slate; older firmware falls back to Dark.
 #define SETTINGS_DISPLAY_SLATE 0x04u
+// Bit 3 selects the four bold palettes. The low bits keep a readable legacy fallback:
+// Day -> Light, Night -> Dark, Amber -> Night (red), Contrast -> High contrast.
+#define SETTINGS_DISPLAY_BOLD 0x08u
 #define SETTINGS_THEME_SLATE 4u
-#define SETTINGS_THEME_MAX (CONFIG_UI_TACTICAL_SLATE ? SETTINGS_THEME_SLATE : 3u)
+#define SETTINGS_THEME_BOLD_FIRST 5u
+#define SETTINGS_THEME_BOLD_LAST 8u
+#define SETTINGS_THEME_MAX (CONFIG_UI_TACTICAL_SLATE ? SETTINGS_THEME_BOLD_LAST : 3u)
 static inline uint8_t settings_display_theme_of(uint8_t theme, uint8_t sound_flags)
 {
-	return CONFIG_UI_TACTICAL_SLATE && (sound_flags & SETTINGS_DISPLAY_SLATE) ?
-		SETTINGS_THEME_SLATE : settings_theme_of(theme);
+	if (CONFIG_UI_TACTICAL_SLATE) {
+		if (sound_flags & SETTINGS_DISPLAY_SLATE)
+			return SETTINGS_THEME_SLATE;
+		if (sound_flags & SETTINGS_DISPLAY_BOLD)
+			return (uint8_t)(SETTINGS_THEME_BOLD_FIRST + (settings_theme_of(theme) ^ 1u));
+	}
+	return settings_theme_of(theme);
 }
 static inline uint8_t settings_theme(const settings_t *s) { return settings_display_theme_of(s->theme, s->sound_flags); }
 static inline void settings_set_display_theme(settings_t *s, uint8_t value)
 {
 	if (value > SETTINGS_THEME_MAX)
 		value = SETTINGS_THEME_MAX;
-	if (CONFIG_UI_TACTICAL_SLATE)
-		s->sound_flags = (uint8_t)((s->sound_flags & ~SETTINGS_DISPLAY_SLATE) |
-			(value == SETTINGS_THEME_SLATE ? SETTINGS_DISPLAY_SLATE : 0u));
-	s->theme = (uint8_t)((s->theme & ~SETTINGS_SMALL_MASK) | (value & SETTINGS_SMALL_MASK));
+	uint8_t legacy = value & SETTINGS_SMALL_MASK;
+	if (CONFIG_UI_TACTICAL_SLATE) {
+		s->sound_flags &= (uint8_t)~(SETTINGS_DISPLAY_SLATE | SETTINGS_DISPLAY_BOLD);
+		if (value == SETTINGS_THEME_SLATE)
+			s->sound_flags |= SETTINGS_DISPLAY_SLATE;
+		else if (value >= SETTINGS_THEME_BOLD_FIRST) {
+			s->sound_flags |= SETTINGS_DISPLAY_BOLD;
+			legacy = (uint8_t)((value - SETTINGS_THEME_BOLD_FIRST) ^ 1u);
+		}
+	}
+	s->theme = (uint8_t)((s->theme & ~SETTINGS_SMALL_MASK) | legacy);
 }
 static inline uint8_t settings_updown_home_of(uint8_t updown_home)
 {
@@ -426,7 +443,7 @@ static inline void settings_set_crash_contact(settings_t *s, uint16_t num)
 	s->updown_home = (uint8_t)((s->updown_home & 0x83u) | (((num >> 6) & 0x1Fu) << 2));
 }
 
-// settings_t.sound_flags (bit 2 custom theme, bit 3 reserved, 0)
+// settings_t.sound_flags (bits 2-3 extended display palettes)
 #define SETTINGS_KNOB_LOCK		0x01u	// the volume knob does nothing while the keys are locked (Settings > Key lock > Knob when locked Off)
 #define SETTINGS_SOUND_HANDSET_SPK	0x02u	// the hand microphone's speaker plays beside the radio's own (Settings > Sound > Hand mic
 						// speaker; 0 = off, as an older record reads). radio_set_speaker_out, SPK_OUT_HANDSET

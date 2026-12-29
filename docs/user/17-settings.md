@@ -57,8 +57,8 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 |---|---|---|---|---|
 | Brightness | 10 to 100 %, steps of 10 | 100 % | Backlight brightness. Also in quick settings, tile 9 | Works |
 | Backlight Dim/Off | 5s/20s, 10s/40s, 30s/2m, 1m/4m, 2m/8m, 10s/dim, 30s/dim, 1m/dim, 2m/dim, Never | 30s/2m on a handheld; **Never** on a radio made for vehicle power, which is read at a glance while driving ([radio notes](23-radios.md)) | Without a key press, the backlight dims to a fifth after the first time and goes off after the second. The "dim" choices dim and never go off | Works |
-| Theme | Dark, Light, High contrast, Night (red), Tactical Light (when built in) | Dark | The screen colors. Tactical Light uses a white background, black primary text and a pale gray highlight on the idle channel or frequency; choose Default highlight color for its neutral accent. Night (red) uses only shades of red on black, so your eyes stay adapted to the dark; RX, TX and warnings differ by brightness and their word, not color. The power-on screen keeps its own colors. Not on radios with a monochrome screen | Works |
-| Highlight color | Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Default | The color of the selected row or tile and of the channel number on Home. Not in the Night theme, which is always red. Not on radios with a monochrome screen | Works |
+| Theme | Dark, Light, High contrast, Night (red), Tactical Light, Bold Day, Bold Night, Tactical Amber, Bold Contrast (when built in) | Dark | The screen colors. Tactical Light uses a white background, black primary text and a pale gray highlight on the idle channel or frequency; choose Default highlight color for its neutral accent. The four bold palettes use the existing bold fonts: white/black with blue highlights (Day), deep navy/white with blue highlights (Night), dark/amber, or black/white with green highlights (Contrast). Choose Default highlight color and optionally turn the filled bar off for these palettes. Night (red) uses only shades of red on black, so your eyes stay adapted to the dark; RX, TX and warnings differ by brightness and their word, not color. The power-on screen keeps its own colors. Not on radios with a monochrome screen | Works |
+| Highlight color | Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Default | The color of the selected row or tile and of the channel number on Home. Not in Night (red) or Tactical Amber, which keep their own highlight colors. Not on radios with a monochrome screen | Works |
 | Filled status bar | On, Off | On | Fills the top status line with the highlight color (light gray with Default, white in the high-contrast theme, bright red in Night) and draws its text black. Not on radios with a monochrome screen | Works |
 | Large text | On, Off | Off | Home shows only the status line, the channel and the talk target, large | Works |
 | Hint row | On, Off | On | The bottom line with key hints | Works |
@@ -247,11 +247,11 @@ When the keys lock by themselves and what still works while they are locked ([Ke
 and the **idle** moment when a reception ends and the channel is free again. DMR and FM are set separately. For each you
 pick where the tone sounds, and you build the tone yourself, step by step.
 
-**Start preset** below the FM and DMR settings cycles through Default, APX-style, XTS-style and Off. The two
-original radio-style sounds are speaker-only and apply to FM and DMR. Selecting a preset replaces the entire
+**Start preset** below the FM and DMR settings cycles through Default, APX-style, XTS-style, Off, MOTOTRBO,
+ASTRO Saber, Classic Moto and Kenwood NX. The six radio-style sounds are speaker-only and apply to FM and DMR. Selecting a preset replaces the entire
 start chain and both start outputs, but leaves end and idle tones unchanged. Default restores the original
 DMR talk permit and no FM start tone; Off silences both. If you edit the chain or outputs, the row reads Custom.
-The APX-style and XTS-style sounds are original approximations, not exact Motorola tones.
+All six styles are original custom alerts, not exact radio manufacturer tones.
 
 **P25 start tone** and **P25 end tone** appear after Start preset in a P25 build. They are independent speaker-only
 cues for conventional P25 Phase 1 simplex channels (equal receive and transmit frequencies).
@@ -263,6 +263,10 @@ cues for conventional P25 Phase 1 simplex channels (equal receive and transmit f
 | Default | Standard local permit sound | Standard local end sound |
 | APX-style | Original rising alert | Original falling alert |
 | XTS-style | Original repeated alert | Original two-note alert |
+| MOTOTRBO | Short rising double chirp | Single short beep |
+| ASTRO Saber | Descending double beep | Lower descending double beep |
+| Classic Moto | Single start beep | Repeated double beep |
+| Kenwood NX | Low-to-high double chirp | Single end beep |
 
 The start cue plays before the existing transmission starts; the end cue plays after the transmission has ended
 normally. The settings are saved on the radio and do not overwrite FM or DMR signaling records. The channel's

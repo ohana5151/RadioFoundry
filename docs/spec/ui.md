@@ -649,7 +649,7 @@ A zone share offer's banner has no timer (`ui_banner_t.hold`): it stays over eve
 | `CONFIG_GPS_SKY` | = GPS and APRS | Tools > Position is a page of text instead of the GPS screen (2.3) and the satellite sentences aren't read (about 5.2 KB, 176 B of RAM) |
 | `CONFIG_LANG_ES` | y | Spanish is listed dimmed in Settings > Display > Language (2.5); without any language the lookup and the fonts' Latin-1 glyphs are left out |
 | `CONFIG_UI_COLOR` | y (n on a board with a monochrome panel) | Settings > Display has no Theme, Highlight color or Filled status bar row and the screen keeps the dark theme's colors (about 600 B). For radios whose only screen is monochrome |
-| `CONFIG_UI_TACTICAL_SLATE` | n (a board may opt in) | Optional Tactical Light display palette and idle Home channel highlight; requires UI_COLOR. |
+| `CONFIG_UI_TACTICAL_SLATE` | n (a board may opt in) | Optional Tactical Light display palette and idle Home channel highlight, plus four bold display palettes; requires UI_COLOR. |
 
 Screens for features that are off (`CONFIG_DMR`, `CONFIG_HOTSPOT`, `CONFIG_VFO`, `CONFIG_SCAN`, data features) are
 left out or dimmed with the feature. Some radios' default images have only a few KB free (`docs/feature-matrix.md`); the UI was about 50 KB when last measured (`gfx` + fonts about 11 KB, screens and behavior the rest). The frame buffer (40 KB by default) bounds the display: 240x320 at
@@ -771,7 +771,7 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
   with black text on them; RX, privacy and secondary text the next; separators and dimmed rows the third; the darkest
   is only a background (the IDLE pill, whose word is the brightest red, and the hint row). Night ignores Highlight
   color, whose row is dimmed ("Night theme: red only"), and draws the GPS systems in the text color, as a monochrome
-  panel does. The boot splash is drawn before the settings are read and keeps its colors in every theme. Highlight
+  panel does. The optional Bold Day, Bold Night, Tactical Amber and Bold Contrast palettes use the same adaptive layout and the existing JetBrains Mono Bold face on color builds with FONT_AA. Day uses dark text on white, Night uses white on deep navy, Amber uses amber on dark, and Contrast uses white on black with green highlights. Amber keeps its own highlight and GPS colors. The boot splash is drawn before the settings are read and keeps its colors in every theme. Highlight
   color (Default, Red, Orange, Yellow, Teal, Light blue, Purple, Pink) and Filled status bar
   (Settings > Display, `settings_t.accent`) are for color displays
   too. On a 1 bpp display the three rows are dimmed ("Colors are for color screens"); a build without

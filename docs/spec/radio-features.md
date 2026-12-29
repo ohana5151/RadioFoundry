@@ -759,13 +759,13 @@ beeps and their Settings > Sound switches (the FM roger beep has none: `roger_be
 tone page. A step of length 0 ends the chain, and the whole chain is cut to `SIG_MAX_MS` (900 ms: on air the call stack holds the over open for three superframes, about 1.08 s). A chain with no step
 is the event's standard sound (the permit beep at the start, the call end beep otherwise). Settings > Signaling tones
 edits the three chains in `settings_t` (the `sig-chain` screen, [ui.md](ui.md) 2). Start preset replaces the start event's
-record with Default (both outputs default, no steps), APX-style or XTS-style (both outputs speaker only, original
-190 ms and 160 ms patterns), or Off (both outputs off, no steps). These are original sounds, not vendor samples.
+record with Default (both outputs default, no steps), Off (both outputs off, no steps), or one of six speaker-only
+styles: APX, XTS, MOTOTRBO, ASTRO Saber, Classic Moto and Kenwood NX. These are original sounds, not vendor samples.
 The preset name is derived from the existing record; changes to the steps or outputs show Custom. No setting
 bytes or new codeplug keys are added. Conventional P25 Phase 1 simplex (equal receive and transmit frequencies) has independent local start and end
 presets. The start defaults to Follow FM for compatibility with the earlier local cue; Off, Default (the standard
-speaker sound), APX-style and XTS-style override that choice. The end defaults to Off and offers the same four
-independent presets, with original end patterns distinct from the start patterns. The start cue uses the existing
+speaker sound), and the six speaker-only styles override that choice. The end defaults to Off and offers Default
+and the same six styles independently, with original end patterns distinct from the start patterns. The start cue uses the existing
 local pre-key hold and transmit checks; the end cue plays only after a normal PTT release and successful dekey.
 A canceled, denied or failed transmission does not produce an end cue. A recent end cue drains before a subsequent
 simplex PTT enables the microphone. Like other local beeps, both cues mix into an active IMBE voice stream without

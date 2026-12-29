@@ -88,15 +88,24 @@ typedef struct {
 } sig_rec_t;
 // Start presets use the existing event record; no new setting bytes or codeplug keys.
 typedef enum {
-	SIG_PRESET_DEFAULT, SIG_PRESET_APX, SIG_PRESET_XTS, SIG_PRESET_OFF, SIG_PRESET_CUSTOM
+	SIG_PRESET_DEFAULT, SIG_PRESET_APX, SIG_PRESET_XTS, SIG_PRESET_OFF, SIG_PRESET_CUSTOM,
+	SIG_PRESET_MOTOTRBO, SIG_PRESET_SABER, SIG_PRESET_CLASSIC, SIG_PRESET_KENWOOD, SIG_PRESET_COUNT
 } sig_preset_t;
-// Replace only a start record with a preset. CUSTOM is a readback state, not a writable preset.
+// Keep the original IDs and reject CUSTOM, which is a readback state.
+static inline bool sig_start_preset_valid(int32_t preset)
+{
+	return preset >= SIG_PRESET_DEFAULT && preset < SIG_PRESET_COUNT && preset != SIG_PRESET_CUSTOM;
+}
+
+// Replace only a start record with a preset.
 bool sig_start_preset(sig_rec_t *r, int32_t preset);
 sig_preset_t sig_start_preset_get(const sig_rec_t *r);
 
 // Conventional P25 simplex speaker-only choices. Zero in an old record follows FM for start and is off for end.
 typedef enum {
-	P25_TONE_FOLLOW_FM, P25_TONE_OFF, P25_TONE_DEFAULT, P25_TONE_APX, P25_TONE_XTS
+	P25_TONE_FOLLOW_FM, P25_TONE_OFF, P25_TONE_DEFAULT, P25_TONE_APX, P25_TONE_XTS,
+	P25_TONE_MOTOTRBO, P25_TONE_SABER, P25_TONE_CLASSIC, P25_TONE_KENWOOD,
+	P25_TONE_LAST = P25_TONE_KENWOOD
 } p25_tone_t;
 uint8_t sig_p25_chain(uint8_t preset, sig_event_t ev, beep_seg_t out[SIG_STEPS]);
 

@@ -10639,7 +10639,7 @@ static void p25_select_local(uint8_t start_tone, uint8_t end_tone)
 static void test_p25_tones_keep_voice_stream(void)
 {
 	for (int mode = 0; mode <= CONFIG_VFO; mode++) {
-		for (uint8_t preset = P25_TONE_DEFAULT; preset <= P25_TONE_XTS; preset++) {
+		for (uint8_t preset = P25_TONE_DEFAULT; preset <= P25_TONE_LAST; preset++) {
 			imbe_voice_stats_t before, after;
 			beep_stats_t bs;
 
@@ -10780,14 +10780,17 @@ static void test_p25_independent_tones(void)
 	run(700);
 	beep_get_stats(&bs);
 	CHECK(!hw.keyed && bs.last != BEEP_CUSTOM);
-	// Check both persisted bytes, then reload the preferences and verify the selected values.
+	// Check both new persisted choices, then reload the preferences and verify them.
+	p25_select_local(P25_TONE_KENWOOD, P25_TONE_SABER);
+	CHECK(!ui_svc_setting_set(UI_SET_P25_START_TONE, P25_TONE_LAST + 1));
+	CHECK(!ui_svc_setting_set(UI_SET_P25_END_TONE, P25_TONE_LAST + 1));
 	CHECK(settings_flush());
-	CHECK(SETTINGS_FIELD(p25_start_tone) == P25_TONE_DEFAULT && SETTINGS_FIELD(p25_end_tone) == P25_TONE_APX);
+	CHECK(SETTINGS_FIELD(p25_start_tone) == P25_TONE_KENWOOD && SETTINGS_FIELD(p25_end_tone) == P25_TONE_SABER);
 	settings_init();
-	CHECK(SETTINGS_FIELD(p25_start_tone) == P25_TONE_DEFAULT && SETTINGS_FIELD(p25_end_tone) == P25_TONE_APX);
+	CHECK(SETTINGS_FIELD(p25_start_tone) == P25_TONE_KENWOOD && SETTINGS_FIELD(p25_end_tone) == P25_TONE_SABER);
 	radio_p25_end();
 	radio_sm_init(&sm, now);
-	CHECK(sm.set.p25_start_tone == P25_TONE_DEFAULT && sm.set.p25_end_tone == P25_TONE_APX);
+	CHECK(sm.set.p25_start_tone == P25_TONE_KENWOOD && sm.set.p25_end_tone == P25_TONE_SABER);
 	// Factory reset restores the compatibility defaults, not the previously chosen sounds.
 	CHECK(ui_svc_factory_reset());
 	storage_job_poll();
@@ -15940,6 +15943,15 @@ static void test_start_presets(void)
 	storage_job_poll();
 	run(20);
 	CHECK(ui_svc_setting_get(UI_SET_SIG_START_PRESET) == SIG_PRESET_XTS);
+	for (int p = SIG_PRESET_MOTOTRBO; p < SIG_PRESET_COUNT; p++) {
+		CHECK(ui_svc_setting_set(UI_SET_SIG_START_PRESET, p));
+		storage_job_poll();
+		run(20);
+		CHECK(ui_svc_setting_get(UI_SET_SIG_START_PRESET) == p);
+		CHECK(kv_sig[SIG_EV_BEGIN][0] == SIG_OUT_LOCAL && kv_sig[SIG_EV_BEGIN][1] == SIG_OUT_LOCAL &&
+		      sm.set.sig_hz[SIG_EV_END][1] == 1570);
+	}
+	CHECK(!ui_svc_setting_set(UI_SET_SIG_START_PRESET, SIG_PRESET_COUNT));
 	CHECK(ui_svc_setting_set(UI_SET_SIG_START_PRESET, SIG_PRESET_DEFAULT));
 	storage_job_poll();
 	run(20);

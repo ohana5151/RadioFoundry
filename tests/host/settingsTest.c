@@ -1375,6 +1375,28 @@ static void test_tactical_slate_settings(void)
 	settings_read(&s);
 	CHECK(settings_theme(&s) == 1 && !(s.sound_flags & SETTINGS_DISPLAY_SLATE));
 	CHECK(settings_crash_contact(&s) == 812 && settings_tones_off(&s) == 5 && (s.sound_flags & 3u) == 3u);
+	for (uint8_t theme = SETTINGS_THEME_BOLD_FIRST; theme <= SETTINGS_THEME_BOLD_LAST; theme++) {
+		w = settings_begin();
+		settings_set_display_theme(w, theme);
+		settings_end(3 + theme);
+		CHECK(settings_flush());
+		boot();
+		settings_read(&s);
+		CHECK(settings_theme(&s) == theme);
+		CHECK(settings_theme_of(s.theme) == ((theme - SETTINGS_THEME_BOLD_FIRST) ^ 1u));
+		CHECK((s.sound_flags & (SETTINGS_DISPLAY_SLATE | SETTINGS_DISPLAY_BOLD)) == SETTINGS_DISPLAY_BOLD);
+		CHECK(settings_crash_contact(&s) == 812 && settings_tones_off(&s) == 5 && (s.sound_flags & 3u) == 3u);
+	}
+	w = settings_begin();
+	settings_set_display_theme(w, SETTINGS_THEME_SLATE);
+	settings_end(20);
+	settings_read(&s);
+	CHECK(settings_theme(&s) == SETTINGS_THEME_SLATE && !(s.sound_flags & SETTINGS_DISPLAY_BOLD));
+	w = settings_begin();
+	settings_set_display_theme(w, 0);
+	settings_end(21);
+	settings_read(&s);
+	CHECK(settings_theme(&s) == 0 && !(s.sound_flags & (SETTINGS_DISPLAY_SLATE | SETTINGS_DISPLAY_BOLD)));
 #endif
 }
 
