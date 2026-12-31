@@ -31,6 +31,9 @@
 #include "radio/radio.h"
 #include "storage/storage.h"
 #include "settings/settings.h"
+#if CONFIG_SETTINGS_PROFILE
+#include "settings/settings_profile.h"
+#endif
 #include "ui/gfx.h"
 
 #ifndef RFOUNDRY_GIT
@@ -882,6 +885,46 @@ static size_t cmd_storage(const uint8_t *req, uint16_t len, uint8_t *out, size_t
 }
 
 // --- dispatch ---
+#if CONFIG_SETTINGS_PROFILE
+// The serializer only sees approved preference fields; no memory addresses enter this command.
+static size_t cmd_settings_profile(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap)
+{
+	if (hostlink_remote() || !storage_ready() || storage_claim_pending() || settings_held())
+		return status_only(out, DL_ST_REFUSED);
+	if (len == 1 && req[0] == 0) {
+		if (cap < 1 + PROFILE_SIZE)
+			return status_only(out, DL_ST_BAD_ARG);
+		settings_profile_read(settings_begin(), out + 1);
+		settings_end(hal_millis());
+		out[0] = DL_ST_OK;
+		return 1 + PROFILE_SIZE;
+	}
+	if (len != 1 + PROFILE_SIZE || req[0] != 1 || !settings_profile_valid(req + 1, len - 1))
+		return status_only(out, DL_ST_BAD_ARG);
+	// Require an idle radio and a saved baseline. The selected fields take effect after a manual restart.
+	if (radio_get_state() != RS_IDLE || !settings_flush())
+		return status_only(out, DL_ST_BUSY);
+	uint8_t previous[PROFILE_SIZE];
+	settings_t *s = settings_begin();
+	settings_profile_read(s, previous);
+	previous[1] = req[2];
+	if (!settings_profile_valid(previous, sizeof(previous))) {
+		settings_end(hal_millis());
+		return status_only(out, DL_ST_REFUSED);
+	}
+	settings_profile_apply(s, req + 1, len - 1);
+	settings_end(hal_millis());
+	if (!settings_flush()) {
+		// Best effort recovery of only the selected preferences; the settings ring retains committed records.
+		settings_profile_apply(settings_begin(), previous, sizeof(previous));
+		settings_end(hal_millis());
+		(void)settings_flush();
+		return status_only(out, DL_ST_REFUSED);
+	}
+	return status_only(out, DL_ST_OK);
+}
+#endif
+
 
 #define LINK_WATCH	CONFIG_CRASH_LOG	// the tick that acts on it needs the crash log
 #define LINK_WATCH_MIN_S	5u	// a typo must not become a restart loop
@@ -948,6 +991,10 @@ static size_t serve(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out,
 		return cmd_reboot(req, len, out);
 	case DL_CMD_DMR_DATA:
 		return debuglink_cmd_dmr_data(req, len, out, cap);
+#if CONFIG_SETTINGS_PROFILE
+	case DL_CMD_SETTINGS_PROFILE:
+		return cmd_settings_profile(req, len, out, cap);
+#endif
 	case DL_CMD_STORAGE:
 		return cmd_storage(req, len, out, cap);
 	case DL_CMD_AUDIO_PROBE:

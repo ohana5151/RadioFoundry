@@ -2681,5 +2681,19 @@
  "editor.sig.empty": "No steps: the standard sound",
  "flash.second.part.intro": "This radio installs in two parts. Receiver A is backed up and programmed first. Receiver B's backup and programming then start automatically.",
  "flash.second.part.first": "Receiver A",
- "flash.second.done.lead": "Next, this page confirms that RadioFoundry is running on both receivers."
+ "flash.second.done.lead": "Next, this page confirms that RadioFoundry is running on both receivers.",
+ "editor.profile.export": "Export preferences",
+ "editor.profile.import": "Import preferences",
+ "editor.profile.invalid": "Invalid or oversized preference file.",
+ "editor.profile.unsupported": "This radio does not report the experimental preference backup feature and a build ID.",
+ "editor.profile.exported": "Preference profile exported.",
+ "editor.profile.mismatch": "The board and firmware build must match the source profile.",
+ "editor.profile.confirm": "Select preferences to copy. Leave the destination idle on its home screen. The editor saves the destination preferences before writing. Restart manually after success.",
+ "editor.profile.display": "Display",
+ "editor.profile.keys": "Key timing",
+ "editor.profile.microphone": "Microphone gain",
+ "editor.profile.apply": "Apply selected preferences",
+ "editor.profile.swapped": "The connected radio has changed. Nothing was written.",
+ "editor.profile.applied": "The selected preferences were saved and read back. Turn the radio off and on to apply them.",
+ "editor.profile.recovery": "If a write was attempted, keep the radio connected and use the destination backup to restore the previous preferences. Do not assume the write succeeded."
 }

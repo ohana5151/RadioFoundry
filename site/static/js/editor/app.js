@@ -5,6 +5,7 @@
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
 import { h, t, ROOT, HOME, API, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js";
+import { GROUPS, validateProfile, readProfile, writeProfile } from "../codeplug/settingsprofile.js";
 import { equal } from "../flasher/bytes.js";
 import { SerialStream, serialSupported, choosePort, RFOUNDRY_USB, CABLES, browserErrorKey, noDeviceChosen, knownRadioPort } from "../flasher/link.js";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js";
@@ -164,6 +165,17 @@ function renderToolbar(errors) {
 		input.value = "";
 		if (f) await openPicked(f.name, new Uint8Array(await f.arrayBuffer()));
 	} });
+	const profileInput = h("input", { type: "file", accept: ".json", hidden: true, onchange: async () => {
+		const f = profileInput.files?.[0];
+		profileInput.value = "";
+		if (!f) return;
+		try {
+			if (f.size > 8192) throw Error(t("editor.profile.invalid"));
+			importPreferences(validateProfile(JSON.parse(await f.text())));
+		} catch {
+			say(t("editor.profile.invalid"), "warn");
+		}
+	} });
 	toolbar.replaceChildren(
 		h("div", { class: "ed-group" },
 			button(t("editor.new"), newCodeplug),
@@ -172,6 +184,9 @@ function renderToolbar(errors) {
 		h("div", { class: "ed-group" },
 			button(t("editor.read"), readRadio),
 			button(t("editor.write"), writeRadio, { primary: true })),
+		h("div", { class: "ed-group" },
+			button(t("editor.profile.export"), exportPreferences),
+			button(t("editor.profile.import"), () => profileInput.click()), profileInput),
 		h("div", { class: "ed-group" },
 			button(t("editor.undo"), undo, { disabled: !S.history.canUndo, quiet: true }),
 			button(t("editor.redo"), redo, { disabled: !S.history.canRedo, quiet: true })),
@@ -671,6 +686,68 @@ function newCodeplug() {
 }
 
 // --- Radio ---
+
+// The settings file is separate from the codeplug and has no chip UID or private data.
+async function profileTarget(c) {
+	await onLine(c);
+	const probe = c.transport.probe;
+	if (!c.uid || !String(probe?.features || "").split(",").includes("SETTINGS_PROFILE") ||
+	    !/^[a-f0-9]{7,40}$/i.test(probe.git || "")) throw Error(t("editor.profile.unsupported"));
+	return { board: c.radio.id, firmware: probe.git, uid: c.uid };
+}
+function saveProfile(profile, name) {
+	download(name, JSON.stringify(profile, null, 2) + "\n", "application/json");
+}
+function exportPreferences() {
+	return exclusive(async () => {
+		try {
+			const c = await connect();
+			if (!c) return;
+			const target = await profileTarget(c);
+			const p = await readProfile(c.transport.link, target.board, target.firmware);
+			saveProfile(p, "radio-preferences.json");
+			say(t("editor.profile.exported"));
+		} catch (e) {
+			say(e.message, "warn");
+		}
+	});
+}
+function importPreferences(p) {
+	return exclusive(async () => {
+		try {
+			const c = await connect();
+			if (!c) return;
+			const target = await profileTarget(c);
+			if (p.board !== target.board || p.firmware !== target.firmware)
+				throw Error(t("editor.profile.mismatch"));
+			const boxes = Object.entries(GROUPS).map(([name, bit]) => ({
+				name, bit, input: h("input", { type: "checkbox", checked: true }),
+			}));
+			const mask = await new Promise(resolve => {
+				dialog(t("editor.profile.import"), [
+					h("p", {}, t("editor.profile.confirm")),
+					h("p", {}, target.board + " / " + target.firmware),
+					...boxes.map(({ name, input }) => h("p", {},
+						h("label", {}, input, " ", t("editor.profile." + name)),
+						h("code", {}, " " + JSON.stringify(p.preferences[name])))),
+				], t("editor.profile.apply"), close => {
+					resolve(boxes.reduce((m, b) => m | (b.input.checked ? b.bit : 0), 0));
+					close();
+				}, () => resolve(0));
+			});
+			if (!mask) return;
+			const current = await profileTarget(c);
+			if (current.uid !== target.uid || current.board !== target.board || current.firmware !== target.firmware)
+				throw Error(t("editor.profile.swapped"));
+			const backup = await readProfile(c.transport.link, current.board, current.firmware);
+			saveProfile(backup, "destination-preferences-before-import.json");
+			await writeProfile(c.transport.link, p, mask, current.board, current.firmware);
+			say(t("editor.profile.applied"));
+		} catch (e) {
+			say(e.message + " " + t("editor.profile.recovery"), "warn");
+		}
+	});
+}
 
 async function connect() {
 	// a connection whose port went away (a radio unplugged, or restarted after a write) is made again: kept, every

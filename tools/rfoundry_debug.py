@@ -130,6 +130,7 @@ SUPPORT = 0x25                      # the support info (CONFIG_SUPPORT_INFO; doc
 SUPPORT_OP_INFO, SUPPORT_OP_HASH = range(2)
 BT = 0x2A                           # the Bluetooth module's bring-up (CONFIG_BT_HOSTLINK; docs/spec/debuglink.md 3.32)
 BT_OP_AT, BT_OP_LINES = range(2)
+SETTINGS_PROFILE = 0x2C            # cable-only UI preference profile
 FOTA = 0x2B                         # FOTA updates: transfer, verify, install (CONFIG_FOTA; docs/spec/debuglink.md 3.33)
 AIR_OPEN_SOFT = 0x01
 AIR_TX_LAST = 0x01

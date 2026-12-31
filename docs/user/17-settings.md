@@ -371,3 +371,13 @@ Roaming** ([DMR](09-dmr.md#roaming)).
 
 A build without the Settings menu (`CONFIG_UI_SETTINGS=n`) shows "Set them with qdmr" instead, and keeps the stored
 values.
+
+## Experimental preference backup
+
+A build with the optional preference backup feature and its matching local Codeplug Editor can export
+display, key timing, and microphone gain preferences in a separate JSON file. The codeplug is not changed.
+Use identical firmware images on both radios. Select **Export preferences** on the source radio, then connect
+the destination and select **Import preferences**. Choose the groups and confirm with the destination idle
+on the home screen. The editor downloads the destination's previous preferences before writing. After successful
+readback, turn the radio off and on. Keep the destination backup for rollback. This is an experimental feature;
+do not use it on a working radio until the target build and bench checks have passed.
