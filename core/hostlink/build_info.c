@@ -183,6 +183,10 @@ static const char features[] =
 #if CONFIG_UI_SETTINGS
 	"UI_SETTINGS,"
 #endif
+#if CONFIG_SETTINGS_PROFILE
+    "SETTINGS_PROFILE,"
+#endif
+
 #if CONFIG_CHANNEL_LIST
 	"CHANNEL_LIST,"
 #endif
