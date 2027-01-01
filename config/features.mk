@@ -205,7 +205,7 @@ CONFIG_UI_TACTICAL_SLATE ?= n
 # the Settings menu on the radio (off: settings keep their stored values and are set with qdmr; docs/spec/ui.md)
 CONFIG_UI_SETTINGS ?= y
 # Experimental cable-only UI preference backup. Opt in for bench builds.
-CONFIG_SETTINGS_PROFILE ?= n
+CONFIG_SETTINGS_PROFILE ?= y
 # channel / zone scan, VFO band scan, dual watch, nuisance delete (docs/spec/radio-features.md)
 CONFIG_SCAN ?= y
 # Receive scanning across programmed zones (needs SCAN).
