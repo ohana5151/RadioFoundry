@@ -98,5 +98,5 @@ after 2 s, shows "Couldn't switch off / Turn the knob off", and keeps running as
 ## Turning off
 
 Turn the radio off with its power switch. On the handhelds this is the volume knob, turned counterclockwise until it
-clicks. Where the radio sees the switch, it finishes what it is doing (an ARS deregistration, at most 3 s), saves its
+clicks. Where the radio sees the switch, it finishes what it is doing (an ARS deregistration and a trunked system's de-registration, at most 5 s), saves its
 settings and switches off. The [Radio reference](23-radios.md) describes the power switch of each radio.

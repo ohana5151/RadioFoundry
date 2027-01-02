@@ -622,14 +622,19 @@ static bool area_denied(const t3_ms_t *ms, uint16_t area)
 static void set_reg(t3_ms_t *ms, bool reg)
 {
 	uint16_t area = reg_area(ms, ms->syscode);
+	// A registration in force outlives an unverified PDU (its Reg bit or site bits may be the damage): may_send keeps
+	// the radio quiet meanwhile, and the next good PDU must not register it again or lose its record
+	bool keep = ms->unverified && ms->reg == T3_REG_OK && ms->reg_area == area;
+	if ((!reg || ms->reg_area != area) && !ms->unverified) {
+		ms->reg_held = false;	// a site that registers nobody, or another area's: no record of the radio there
+	}
+	if (keep) {
+		return;
+	}
 	if (!reg) {
 		ms->reg = T3_REG_NOT_NEEDED;
 	} else if (!may_send(ms)) {	// listen-only, a build without access, or an unverified PDU
-		// A registration in force outlives an unverified Aloha: may_send keeps the radio quiet meanwhile, and the next
-		// good PDU must not register it again
-		if (!ms->unverified || ms->reg != T3_REG_OK || ms->reg_area != area) {
-			ms->reg = T3_REG_LISTEN;
-		}
+		ms->reg = T3_REG_LISTEN;
 	} else if (area_denied(ms, area)) {
 		ms->reg = T3_REG_DENIED;
 	} else if (ms->reg != T3_REG_OK || ms->reg_area != area) {
@@ -831,7 +836,8 @@ static void build_rand(t3_ms_t *ms, uint8_t out[T3_CSBK_BYTES])
 	switch (ms->ax.svc) {
 	case T3_SVC_REGISTER:
 	case T3_SVC_DEREGISTER: {
-		// Table 6.9: register to the system code, or subscribe to the talk group
+		// Table 6.9: register to the system code, or subscribe to the talk group. A de-registration is the radio's
+		// (6.4.6): always to the system code, as one to a talkgroup could read as dropping only that subscription
 		const t3_tg_t *tg = talk_group(ms);
 		uint32_t list[T3_REG_TG_MAX];
 		uint8_t n = reg_list(ms, list);
@@ -845,7 +851,7 @@ static void build_rand(t3_ms_t *ms, uint8_t out[T3_CSBK_BYTES])
 			q->extra = (uint8_t)((T3_TRG_TATTSI << 2) | (reg_list_blocks(n) - 1u));
 			q->dst = T3_ID_TATTSI;
 			ms->reg_tgs = n;
-		} else if ((ms->cfg->opts & T3_OPT_REG_TG) && (tg != NULL || n == 1u)) {
+		} else if ((ms->cfg->opts & T3_OPT_REG_TG) && ms->ax.svc == T3_SVC_REGISTER && (tg != NULL || n == 1u)) {
 			// One talkgroup (6.4.4.1.13.1): the one talked on, else the only one listened to
 			q->extra = T3_TRG_TALKGROUP << 2;
 			q->dst = tg != NULL ? tg->id : list[0];
@@ -992,6 +998,7 @@ static void ra_slot(t3_ms_t *ms, uint32_t now, bool at_known, bool at_busy)
 		if (ms->ax.svc == T3_SVC_REGISTER || ms->ax.svc == T3_SVC_DEREGISTER) {
 			// 6.4.4.1 and 6.4.6: the old record goes as soon as the request is sent
 			ms->reg = T3_REG_NEEDED;
+			ms->reg_held = false;
 			ms->reg_area = 0;
 			ms->reg_tg_ok = 0;
 			ms->ip_advised = false;
@@ -1024,6 +1031,7 @@ static void registered(t3_ms_t *ms, uint32_t now)
 	ms->reg = ms->reg_stale ? T3_REG_NEEDED : T3_REG_OK;	// stale: the list sent is no longer ours
 	ms->reg_stale = false;
 	ms->reg_area = reg_area(ms, ms->syscode);
+	ms->reg_held = true;
 	ms->refused_area = 0;
 	ms->awake_until = now + or_default(ms->cfg->awake_ms, T3_AWAKE_MS);
 }
@@ -1114,6 +1122,7 @@ static void on_ack(t3_ms_t *ms, uint32_t now, const t3_ack_t *a)
 			    (ms->reg == T3_REG_OK || ms->reg == T3_REG_NOT_NEEDED)) {
 				// The TSCC has no record of the radio (6.4.4.1.12): register again before asking more
 				ms->reg = T3_REG_NEEDED;
+				ms->reg_held = false;
 			}
 			finish(ms, now, T3_RES_REFUSED);
 		}
@@ -2776,12 +2785,17 @@ bool t3_ms_poll(t3_ms_t *ms, uint32_t now, t3_act_t *act)
 		if (ms->protect_other_ms != 0 && since(now, ms->protect_other_ms, T3_PROTECT_ONE_MS)) {
 			ms->protect_other_ms = 0;
 		}
+		if (ms->ax.state != T3_AX_IDLE && dereg_expired(ms, now)) {
+			finish(ms, now, T3_RES_TIMEOUT);	// still not back on the TSCC when T_Dereg ran out
+		}
 		if (since(now, ms->last_act_ms, T3_INACTIVE_MS) ||
 		    since(now, ms->call.start_ms, T3_CALL_MAX_MS)) {
 			return_to_tscc(ms, now);
 		} else if (ms->data_end_ms != 0 && (int32_t)(now - ms->data_end_ms) >= 0 && ms->tx.count == 0) {
 			ms->data_end_ms = 0;
 			t3_ms_end_call(ms, now);
+		} else if (ms->tx.count == 0 && ms->ax.state == T3_AX_WAIT_SLOT && ms->ax.svc == T3_SVC_DEREGISTER) {
+			t3_ms_end_call(ms, now);	// the burst owed on the call went: now the de-registration's leave
 		}
 		break;
 	}
@@ -3110,16 +3124,32 @@ void t3_ms_groups_changed(t3_ms_t *ms, uint32_t now)
 	ms->ax.retry_ms = (now + T3_REG_TG_DELAY_MS) | 1u;
 }
 
+// A record held, also while a new registration waits (other talkgroups, a mass registration). A PDU taken with a bad
+// CRC doesn't stop it: t3_ms_slot holds the request until a good one, or T_Dereg runs out
+bool t3_ms_may_deregister(const t3_ms_t *ms)
+{
+	return CONFIG_DMR_TRUNK_TX && !(ms->cfg->opts & T3_OPT_LISTEN_ONLY) && ms->confirmed && !ms->deregistered &&
+	       ms->reg_held && (ms->state == T3_CAMPED || ms->state == T3_FOLLOW);
+}
+
 bool t3_ms_deregister(t3_ms_t *ms, uint32_t now)
 {
-	if (!may_send(ms) || ms->state != T3_CAMPED || ms->reg != T3_REG_OK) {
+	if (!t3_ms_may_deregister(ms)) {
 		return false;
 	}
 	if (ms->ax.state != T3_AX_IDLE) {
 		finish(ms, now, T3_RES_CANCELED);
 	}
+	if (ms->state == T3_FOLLOW && ms->tx.count == 0) {
+		t3_ms_end_call(ms, now);	// its disconnect first when one is owed; the request waits for the TSCC
+	}		// a burst still owed on the call goes first: then the call ends (t3_ms_poll), or the radio returns
 	start_access(ms, now, T3_SVC_DEREGISTER, 0, false);
 	return true;
+}
+
+bool t3_ms_deregistering(const t3_ms_t *ms)
+{
+	return ms->ax.state != T3_AX_IDLE && ms->ax.svc == T3_SVC_DEREGISTER;
 }
 
 bool t3_ms_other_fid(const t3_ms_t *ms, uint32_t now, uint8_t *fid)

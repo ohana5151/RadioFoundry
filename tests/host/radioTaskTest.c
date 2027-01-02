@@ -120,6 +120,7 @@ void radio_sm_set_settings(radio_sm_t *m, const radio_settings_t *s, uint32_t no
 	note('S');
 }
 void radio_sm_poll(radio_sm_t *m, uint32_t now_ms) {}
+bool radio_sm_power_off_busy(const radio_sm_t *m) { return m->power_off_busy; }
 void radio_sm_tick(radio_sm_t *m, uint32_t now_ms) {}
 void radio_sm_shown_view(const radio_sm_t *m, radio_view_t *v) { *v = m->view; }
 void radio_sm_t3_brief(radio_sm_t *m) {}
