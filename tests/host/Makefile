@@ -1967,7 +1967,7 @@ endif
 
 # The sector journal and the settings store on a simulated NOR flash, with power cuts at every point of a write
 STORE   := $(CORE)/storage/storage.c $(CORE)/settings/settings.c sim/sim_flash.c
-TESTS   += settingsTest settingsProfileTest settingsProfileTacticalTest
+TESTS   += settingsTest settingsProfileTest settingsProfileTacticalTest settingsProfileEnglishTest settingsProfileAllLanguagesTest
 
 settingsTest: settingsTest.c $(STORE) $(wildcard $(CORE)/storage/*.h $(CORE)/settings/*.h sim/sim_flash.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_RADIO_DETOUR=1 -o $@ settingsTest.c $(STORE)
@@ -1978,11 +1978,19 @@ settingsProfileTest: settingsProfileTest.c $(wildcard $(CORE)/settings/*.h)
 settingsProfileTacticalTest: settingsProfileTest.c $(wildcard $(CORE)/settings/*.h)
 	$(CC) $(CFLAGS) -DCONFIG_UI_TACTICAL_SLATE=1 -o $@ $<
 
+settingsProfileEnglishTest: settingsProfileTest.c $(wildcard $(CORE)/settings/*.h)
+	$(CC) $(CFLAGS) -DCONFIG_LANG_ES=0 -DCONFIG_LANG_IT=0 -DCONFIG_LANG_FR=0 -DCONFIG_LANG_PT=0 -DCONFIG_LANG_ZH=0 -o $@ $<
+
+settingsProfileAllLanguagesTest: settingsProfileTest.c $(wildcard $(CORE)/settings/*.h)
+	$(CC) $(CFLAGS) -DCONFIG_LANG_ES=1 -DCONFIG_LANG_IT=1 -DCONFIG_LANG_FR=1 -DCONFIG_LANG_PT=1 -DCONFIG_LANG_ZH=1 -o $@ $<
+
 run: run-settings
-run-settings: settingsTest settingsProfileTest settingsProfileTacticalTest spiNorTest dataFlashStm32Test dataFlashHrc7000Test spiNandTest spiNandLutTest spiNandBbtTest nandSectorsTest nandBlocksTest nandStoreTest
+run-settings: settingsTest settingsProfileTest settingsProfileTacticalTest settingsProfileEnglishTest settingsProfileAllLanguagesTest spiNorTest dataFlashStm32Test dataFlashHrc7000Test spiNandTest spiNandLutTest spiNandBbtTest nandSectorsTest nandBlocksTest nandStoreTest
 	./settingsTest
 	./settingsProfileTest
 	./settingsProfileTacticalTest
+	./settingsProfileEnglishTest
+	./settingsProfileAllLanguagesTest
 	./spiNorTest
 	./dataFlashStm32Test
 	./dataFlashHrc7000Test

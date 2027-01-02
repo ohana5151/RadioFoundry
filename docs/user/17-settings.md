@@ -375,10 +375,13 @@ values.
 ## Experimental preference backup
 
 A build with the optional preference backup feature and its matching local Codeplug Editor can export
-display, key timing, microphone gain, talkgroup label order, and backlight timer preferences in a separate JSON file.
+display, key timing, microphone gain, talkgroup label order, backlight timer, display language, show talker alias,
+and local message tone preferences in a separate JSON file.
 The codeplug is not changed. Save a **Backlight Dim/Off** choice under **Settings > Display** on both radios
 before copying the timer; if the timer is unavailable, the other preference groups can still be copied.
-Re-export profiles after upgrading from preference format version 1.
+Display language is copied only if supported in the matching firmware; select a supported language first if it is
+unavailable. The message tone controls local message notifications, not emergency alerts or radio signaling.
+Re-export profiles after upgrading from preference format versions 1 or 2.
 Use identical firmware images on both radios. Select **Export preferences** on the source radio, then connect
 the destination and select **Import preferences**. Choose the groups and confirm with the destination idle
 on the home screen. The editor downloads the destination's previous preferences before writing. After successful

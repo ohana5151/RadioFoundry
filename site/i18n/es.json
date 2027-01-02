@@ -2684,5 +2684,9 @@
  "flash.second.done.lead": "A continuación, esta página confirma que RadioFoundry funciona en los dos receptores.",
  "editor.profile.labels": "Orden de la etiqueta del grupo de conversación",
  "editor.profile.backlight": "Temporizador de la retroiluminación",
- "editor.profile.backlight_unavailable": "Guarda una opción de atenuación/apagado en Ajustes > Pantalla en ambas radios y vuelve a exportar."
+ "editor.profile.backlight_unavailable": "Guarda una opción de atenuación/apagado en Ajustes > Pantalla en ambas radios y vuelve a exportar.",
+ "editor.profile.language": "Idioma de la pantalla",
+ "editor.profile.alias": "Mostrar alias del interlocutor",
+ "editor.profile.messageTone": "Tono local de mensajes",
+ "editor.profile.language_unavailable": "Selecciona un idioma compatible en Ajustes > Pantalla en ambas radios y vuelve a exportar."
 }

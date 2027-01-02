@@ -2698,5 +2698,9 @@
  "editor.profile.recovery": "If a write was attempted, keep the radio connected and use the destination backup to restore the previous preferences. Do not assume the write succeeded.",
  "editor.profile.labels": "Talkgroup label order",
  "editor.profile.backlight": "Backlight timer",
- "editor.profile.backlight_unavailable": "Save a Backlight Dim/Off choice in Settings > Display on both radios, then export again."
+ "editor.profile.backlight_unavailable": "Save a Backlight Dim/Off choice in Settings > Display on both radios, then export again.",
+ "editor.profile.language": "Display language",
+ "editor.profile.alias": "Show talker alias",
+ "editor.profile.messageTone": "Local message tone",
+ "editor.profile.language_unavailable": "Select a supported language in Settings > Display on both radios, then export again."
 }

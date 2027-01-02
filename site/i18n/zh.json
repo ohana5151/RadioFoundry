@@ -2684,5 +2684,9 @@
  "flash.second.done.lead": "接下来，本页面会确认两个接收机上的 RadioFoundry 都在运行。",
  "editor.profile.labels": "通话组标签顺序",
  "editor.profile.backlight": "背光定时器",
- "editor.profile.backlight_unavailable": "在两台电台的设置 > 显示中保存背光变暗/关闭选项，然后重新导出。"
+ "editor.profile.backlight_unavailable": "在两台电台的设置 > 显示中保存背光变暗/关闭选项，然后重新导出。",
+ "editor.profile.language": "显示语言",
+ "editor.profile.alias": "显示通话者别名",
+ "editor.profile.messageTone": "本地消息提示音",
+ "editor.profile.language_unavailable": "在两台电台的设置 > 显示中选择受支持的语言，然后重新导出。"
 }

@@ -2684,5 +2684,9 @@
  "flash.second.done.lead": "Ora questa pagina verifica che RadioFoundry sia in funzione su entrambi i ricevitori.",
  "editor.profile.labels": "Ordine etichetta del gruppo di conversazione",
  "editor.profile.backlight": "Timer della retroilluminazione",
- "editor.profile.backlight_unavailable": "Salva una scelta di attenuazione/spegnimento in Impostazioni > Display su entrambe le radio, quindi esporta di nuovo."
+ "editor.profile.backlight_unavailable": "Salva una scelta di attenuazione/spegnimento in Impostazioni > Display su entrambe le radio, quindi esporta di nuovo.",
+ "editor.profile.language": "Lingua del display",
+ "editor.profile.alias": "Mostra alias del chiamante",
+ "editor.profile.messageTone": "Tono locale dei messaggi",
+ "editor.profile.language_unavailable": "Seleziona una lingua supportata in Impostazioni > Display su entrambe le radio, quindi esporta di nuovo."
 }

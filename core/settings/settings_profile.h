@@ -6,15 +6,19 @@
 #define RFOUNDRY_SETTINGS_PROFILE_H
 #include "settings/settings.h"
 
-#define PROFILE_VERSION 2u
-#define PROFILE_SIZE 18u
+#define PROFILE_VERSION 3u
+#define PROFILE_SIZE 22u
 #define PROFILE_DISPLAY 1u
 #define PROFILE_KEYS 2u
 #define PROFILE_MIC 4u
 #define PROFILE_LABELS 8u
 #define PROFILE_BACKLIGHT 16u
-#define PROFILE_ALL 31u
+#define PROFILE_LANGUAGE 32u
+#define PROFILE_ALIAS 64u
+#define PROFILE_MESSAGE_TONE 128u
+#define PROFILE_ALL 255u
 #define PROFILE_TIMER_UNAVAILABLE 0xFFFFu
+#define PROFILE_LANGUAGE_UNAVAILABLE 0xFFFFu
 
 static inline uint16_t profile_u16(const uint8_t *p)
 {
@@ -39,6 +43,32 @@ static inline bool profile_backlight_stored(const settings_t *s)
 	// Never initialize rs_stored: that would also activate unrelated radio settings.
 	return s->rs_stored == 1 && profile_backlight_valid(s->rs_backlight_dim_s, s->rs_backlight_off_s);
 }
+// The settings store keeps two ISO 639-1 letters (or zero for the build default).
+// Reject languages not compiled in, using the same feature switches as LANG_LIST.
+static inline bool profile_language_valid(uint16_t code)
+{
+	switch (code) {
+	case 0:
+	case ('e' << 8) | 'n':
+		return true;
+	case ('e' << 8) | 's':
+		return CONFIG_LANG_ES != 0;
+	case ('i' << 8) | 't':
+		return CONFIG_LANG_IT != 0;
+	case ('f' << 8) | 'r':
+		return CONFIG_LANG_FR != 0;
+	case ('p' << 8) | 't':
+		return CONFIG_LANG_PT != 0;
+	case ('z' << 8) | 'h':
+		return CONFIG_LANG_ZH != 0;
+	default:
+		return false;
+	}
+}
+static inline uint16_t profile_language(const settings_t *s)
+{
+	return (uint16_t)(((uint16_t)(uint8_t)s->lang[0] << 8) | (uint8_t)s->lang[1]);
+}
 static inline void settings_profile_read(const settings_t *s, uint8_t *p)
 {
 	p[0] = PROFILE_VERSION;
@@ -55,10 +85,14 @@ static inline void settings_profile_read(const settings_t *s, uint8_t *p)
 	bool stored = profile_backlight_stored(s);
 	profile_put16(p + 14, stored ? s->rs_backlight_dim_s : PROFILE_TIMER_UNAVAILABLE);
 	profile_put16(p + 16, stored ? s->rs_backlight_off_s : PROFILE_TIMER_UNAVAILABLE);
+	uint16_t language = profile_language(s);
+	profile_put16(p + 18, profile_language_valid(language) ? language : PROFILE_LANGUAGE_UNAVAILABLE);
+	p[20] = (s->ui_flags & SETTINGS_UI_ALIAS) != 0;
+	p[21] = (s->ui_flags & SETTINGS_UI_MESSAGE_TONE) != 0;
 }
 static inline bool settings_profile_valid(const uint8_t *p, size_t n)
 {
-	if (n != PROFILE_SIZE || p[0] != PROFILE_VERSION || !p[1] || (p[1] & ~PROFILE_ALL))
+	if (n != PROFILE_SIZE || p[0] != PROFILE_VERSION || !p[1])
 		return false;
 	if ((p[1] & PROFILE_DISPLAY) &&
 	    (p[2] > SETTINGS_THEME_MAX || p[3] < 10 || p[3] > 100 || p[4] > 15 || p[5] > 3))
@@ -72,11 +106,19 @@ static inline bool settings_profile_valid(const uint8_t *p, size_t n)
 		return false;
 	if ((p[1] & PROFILE_LABELS) && p[13] > 1)
 		return false;
-	return !(p[1] & PROFILE_BACKLIGHT) || profile_backlight_valid(profile_u16(p + 14), profile_u16(p + 16));
+	if ((p[1] & PROFILE_BACKLIGHT) && !profile_backlight_valid(profile_u16(p + 14), profile_u16(p + 16)))
+		return false;
+	if ((p[1] & PROFILE_LANGUAGE) && !profile_language_valid(profile_u16(p + 18)))
+		return false;
+	if ((p[1] & PROFILE_ALIAS) && p[20] > 1)
+		return false;
+	return !(p[1] & PROFILE_MESSAGE_TONE) || p[21] <= 1;
 }
 static inline bool settings_profile_apply(settings_t *s, const uint8_t *p, size_t n)
 {
-	if (!settings_profile_valid(p, n) || ((p[1] & PROFILE_BACKLIGHT) && !profile_backlight_stored(s)))
+	if (!settings_profile_valid(p, n) ||
+	    ((p[1] & PROFILE_BACKLIGHT) && !profile_backlight_stored(s)) ||
+	    ((p[1] & PROFILE_LANGUAGE) && !profile_language_valid(profile_language(s))))
 		return false;
 	if (p[1] & PROFILE_DISPLAY) {
 		settings_set_display_theme(s, p[2]);
@@ -98,6 +140,16 @@ static inline bool settings_profile_apply(settings_t *s, const uint8_t *p, size_
 		s->rs_backlight_dim_s = profile_u16(p + 14);
 		s->rs_backlight_off_s = profile_u16(p + 16);
 	}
+	if (p[1] & PROFILE_LANGUAGE) {
+		uint16_t language = profile_u16(p + 18);
+		s->lang[0] = (char)(language >> 8);
+		s->lang[1] = (char)(language & 0xFFu);
+	}
+	if (p[1] & PROFILE_ALIAS)
+		s->ui_flags = (uint8_t)((s->ui_flags & ~SETTINGS_UI_ALIAS) | (p[20] ? SETTINGS_UI_ALIAS : 0));
+	if (p[1] & PROFILE_MESSAGE_TONE)
+		s->ui_flags = (uint8_t)((s->ui_flags & ~SETTINGS_UI_MESSAGE_TONE) |
+					 (p[21] ? SETTINGS_UI_MESSAGE_TONE : 0));
 	return true;
 }
 #endif
