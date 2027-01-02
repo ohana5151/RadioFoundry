@@ -152,6 +152,8 @@ static const flow_t flows[] = {
 	{ "NXDN home: scrambled call on a stored channel",
 	  "chkind:3,nxdn,COUNTY_NXDN dlpos:3 dlmode:nxdn", "nxdnrx:1234,7,p",
 	  "screen=home shows=COUNTY_NXDN shows=ENC shows=ID_1234 shows=TG_7 hides=Encrypted:_not_played", 0, false },
+	{ "NXDN home: received RAN", "dlmode:nxdn", "nxdnrx:1234,7,g,5", "screen=home shows=RAN_5 hides=RAN_1", 0, false },
+	{ "NXDN home: configured RAN after receive", "dlmode:nxdn nxdnrx:1234,7,g,5", "nxdnrxend", "screen=home shows=RAN_1 hides=RAN_5", 0, false },
 	{ "NXDN home: scrambled call without a matching key", "dlmode:nxdn", "nxdnrx:1234,7,e",
 	  "screen=home shows=Encrypted:_not_played hides=ID_1234", 0, false },
 	{ "NXDN channel: bandwidth is FM only", "dlmode:nxdn", "quick 8", "mode=nxdn toast=FM_only:_this_is_NXDN", 2, false },
@@ -247,6 +249,8 @@ static const flow_t flows[] = {
 	// P25 on Home: what PTT calls on the talk line, the NAC in the chips, the caller while a call comes in
 	{ "P25 home: talk group and NAC", "dlmode:p25", "", "screen=home shows=TG_1 shows=NAC_293", 0, false },
 	{ "P25 home: the caller", "dlmode:p25", "p25rx:3101234,7", "screen=home shows=ID_3101234 shows=TG_7", 0, false },
+	{ "P25 home: received NAC", "dlmode:p25", "p25rx:3101234,7,g,2A0", "screen=home shows=NAC_2A0 hides=NAC_293", 0, false },
+	{ "P25 home: configured NAC after receive", "dlmode:p25 p25rx:3101234,7,g,2A0", "p25rxend", "screen=home shows=NAC_293 hides=NAC_2A0", 0, false },
 	{ "P25 home: a unit call", "dlmode:p25", "p25rx:3101234,3105555,u", "shows=Private_to_3105555", 0, false },
 	{ "P25 home: encrypted", "dlmode:p25", "p25rx:3101234,7,e", "shows=Encrypted:_not_played hides=ID_3101234", 0,
 	  false },
@@ -2944,8 +2948,27 @@ static int check_extra_tone_presets(void)
 }
 #endif
 
+// At 240 pixels, a long talkgroup label fits the medium font, but its number fits the largest one.
+static int check_large_text_fit(void)
+{
+#if CONFIG_UI_COLOR
+	char err[160] = { 0 };
+	int x, y, w, h;
+	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
+	if (!sim_run("worst ok 7 2 down down down down down ok long:back", err, sizeof err) ||
+	    !sim_text_bounds(GLYPH_ARROW "TG 16776415", &x, &y, &w, &h) ||
+	    h != FONT_LARGEST->h) {
+		printf("FAIL large text prefers largest usable font: %s\n", err);
+		return 1;
+	}
+#endif
+	return 0;
+}
+
 int main(void)
 {
+	if (check_large_text_fit() != 0)
+		return 1;
 #if CONFIG_SIG_TONES
 	if (check_extra_tone_presets() != 0)
 		return 1;

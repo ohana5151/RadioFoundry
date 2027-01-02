@@ -32,9 +32,9 @@
 //   chbad:<n>           channel n stays in its zone, but its record can't be read
 //   zonejob:<z>         another task (an import) deletes zone z (0-based) through the zone storage job
 //   fmrx / fmrxend      an FM signal opens / closes the squelch
-//   p25rx:<src>,<dst>[,u|e|o]   a P25 call (CONFIG_P25 builds): u a unit call, e encrypted, o another talk group
+//   p25rx:<src>,<dst>[,g|u|e|o[,nac_hex]]   a P25 call (CONFIG_P25 builds): u a unit call, e encrypted, o another talk group
 //                       (both not played); p25rxend ends it
-//   nxdnrx:<src>,<dst>[,e|p]    an NXDN call: e scrambled and muted, p scrambled and played
+//   nxdnrx:<src>,<dst>[,g|e|p[,ran]]    an NXDN call: e scrambled and muted, p scrambled and played
 //   ysfrx:<call>,<dgid>[,w|o|v|d|e] a YSF call: w VW, e our own echoed, o another DG-ID (not played), v not DN voice (not played), d a data
 //                               transmission (room data: shown, no voice)
 //   ysfgps:<m>,<bearing>        the YSF caller's position is known: how far, which way
@@ -4014,21 +4014,30 @@ static bool run_token(char *t, char *err, size_t len)
 #endif
 #if CONFIG_NXDN
 	if (strcmp(t, "nxdnrx") == 0) {
-		unsigned src = 0, dst = 0;
+		unsigned src = 0, dst = 0, ran = view.nxdn.tx_ran;
 		char kind = 'g';
-		if (arg == NULL || sscanf(arg, "%u,%u,%c", &src, &dst, &kind) < 2) {
+		if (arg == NULL || sscanf(arg, "%u,%u,%c,%u", &src, &dst, &kind, &ran) < 2) {
 			snprintf(err, len, "bad %s", t);
 			return false;
 		}
 		view.nxdn.flags = (uint8_t)(RADIO_NXDN_ON | RADIO_NXDN_RX |
 			(kind == 'e' || kind == 'p' ? RADIO_NXDN_ENC : 0) |
 			(kind == 'e' ? 0 : RADIO_NXDN_PLAYED));
+		view.nxdn.ran = (uint8_t)ran;
 		view.nxdn.src = (uint16_t)src;
 		view.nxdn.dst = (uint16_t)dst;
 		view.state = RS_RX;
 		view.rssi_dbm = -84;
 		changed();
 		advance(300);
+		return true;
+	}
+	if (strcmp(t, "nxdnrxend") == 0) {
+		view.nxdn.flags &= (uint8_t)~(RADIO_NXDN_RX | RADIO_NXDN_PLAYED | RADIO_NXDN_ENC);
+		view.state = RS_IDLE;
+		view.last_rx_ms = now_ms;
+		changed();
+		advance(200);
 		return true;
 	}
 #endif
@@ -4116,15 +4125,16 @@ static bool run_token(char *t, char *err, size_t len)
 #endif
 #if CONFIG_P25
 	if (strcmp(t, "p25rx") == 0) {		// a P25 call: src,dst[,u|e|o] (unit call, encrypted, other talk group)
-		unsigned src = 0, dst = 0;
+		unsigned src = 0, dst = 0, nac = view.p25.rx_nac;
 		char kind = 'g';
-		if (arg == NULL || sscanf(arg, "%u,%u,%c", &src, &dst, &kind) < 2) {
+		if (arg == NULL || sscanf(arg, "%u,%u,%c,%x", &src, &dst, &kind, &nac) < 2) {
 			snprintf(err, len, "bad %s", t);
 			return false;
 		}
 		view.p25.flags = (uint8_t)((view.p25.flags & RADIO_P25_TALK_UNIT) | RADIO_P25_ON | RADIO_P25_RX |
 			(kind == 'u' ? RADIO_P25_UNIT : 0) | (kind == 'e' ? RADIO_P25_ENC : 0) |
 			(kind == 'e' || kind == 'o' ? 0 : RADIO_P25_PLAYED));
+		view.p25.nac = (uint16_t)nac;
 		view.p25.src = src;
 		view.p25.dst = dst;
 		view.state = RS_RX;

@@ -1438,7 +1438,7 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_P25
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, "NAC ");
-		sb_hex(&b, v->p25.rx_nac, 3);
+		sb_hex(&b, (v->p25.flags & RADIO_P25_RX) ? v->p25.nac : v->p25.rx_nac, 3);
 		if (x + gfx_text_width(f, buf) <= w)
 			gfx_text(f, x, y, buf, ui_col.fg);
 #endif
@@ -1459,14 +1459,14 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		return;
 	}
 	if (v->ch.mode == RADIO_MODE_NXDN) {
-		// The same for NXDN: the power, the RAN sent and the rate
+		// The same for NXDN: the power, the RAN received during a call (otherwise the RAN sent), and the rate
 		if (pw_temp)
 			x = gfx_text(f, x, y, GLYPH_DOT, ui_col.warn);
 		x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
 #if CONFIG_NXDN
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, "RAN ");
-		sb_u32(&b, v->nxdn.tx_ran, 1);
+		sb_u32(&b, (v->nxdn.flags & RADIO_NXDN_RX) ? v->nxdn.ran : v->nxdn.tx_ran, 1);
 		sb_str(&b, (v->nxdn.flags & RADIO_NXDN_9600) != 0 ? " 9600" : " 4800");
 		if (x + gfx_text_width(f, buf) <= w)
 			gfx_text(f, x, y, buf, ui_col.fg);
@@ -2743,17 +2743,18 @@ static const char *home_hint(const radio_view_t *v, const ui_state_t *s)
 }
 
 // The largest font no taller than room in which text fits the width (at least the medium font), trying each of the
-// text's alternates (font.h) from the longest; out gets the form chosen
+// text's alternates (font.h) from the longest at each size; out gets the form chosen
 static const font_t *large_font(const char *text, int room, char *out, size_t cap)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *fonts[] = { font_largest, L->large, L->medium };
-	bool more = true;
-	for (int level = 0; more; level++) {
-		gfx_text_alt(text, level, out, cap, &more);
-		for (unsigned i = 0; i < sizeof fonts / sizeof fonts[0]; i++)
+	for (unsigned i = 0; i < sizeof fonts / sizeof fonts[0]; i++) {
+		bool more = true;
+		for (int level = 0; more; level++) {
+			gfx_text_alt(text, level, out, cap, &more);
 			if (fonts[i]->h <= room && gfx_text_width(fonts[i], out) <= gfx_width())
 				return fonts[i];
+		}
 	}
 	return L->medium;	// out: the shortest form, shortened when drawn
 }
@@ -2784,7 +2785,7 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	sb_init(&b, buf, sizeof buf);
 #if CONFIG_DMR
 	if (v->ch.mode == RADIO_MODE_DMR && v->dmr.active) {
-		// The target with its name, or its short form when the whole doesn't fit even the medium font
+		// The target with its name, or its short form when that fits at a larger size
 		bool named = v->dmr.target_name[0] != '\0' && v->dmr.target_id != 0xFFFFFFu;
 		if (named)
 			sb_str(&b, TEXT_ALT_OPEN);

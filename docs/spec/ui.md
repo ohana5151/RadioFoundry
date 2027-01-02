@@ -95,7 +95,7 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
   and in the VFO, the line is the arrow and the TX frequency. A trunked P25 channel's line is the follower's state
   ([p25-trunking.md](p25-trunking.md) 7); idle on the control channel of a system that can't transmit (listen only,
   or blocked) it is `WORD_RX_ONLY` in the warning color, as an RX-only channel's is. Large-text Home picks the
-  largest font each line fits in, and takes the short form before it would go below the medium font. The short form
+  largest font each line fits in, trying the longer and shorter forms at each size before using a smaller font. The short form
   of a talkgroup is its number ("TG 91 World" becomes "TG 91"); of a private contact, its name ("Joe Smith 9991234"
   becomes "Joe Smith"). A contact's ID alone says nothing at a glance, so it is what goes. An ID without a contact is
   shown as the ID.
@@ -110,6 +110,8 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
   "Private to Joe Smith" while receiving. The TX screen's target line follows the short form rule above, and its
   detail line ends in "Private" or "Group". The word is the cue, not a color: the privacy (encryption) marker is
   "Priv" in blue, and a private call is not encrypted.
+- On conventional Home during reception, P25 shows the received NAC and NXDN shows the received RAN; when idle
+  the chips show the configured RX NAC and TX RAN, respectively.
 - NXDN Home shows an ENC marker with the caller and destination when a scrambled call plays. It shows "Encrypted: not played" when
   the radio receives an encrypted call and holds its audio.
 - YSF Home names the call and its caller: "DN: N1ABC", "VW: N1ABC", "DATA: N0RPT" (room data), at the right the distance and
