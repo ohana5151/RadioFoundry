@@ -2681,5 +2681,8 @@
  "editor.sig.empty": "无步骤:使用标准声音",
  "flash.second.part.intro": "此电台分两部分安装。先备份并编程接收机 A，然后自动开始备份并编程接收机 B。",
  "flash.second.part.first": "接收机 A",
- "flash.second.done.lead": "接下来，本页面会确认两个接收机上的 RadioFoundry 都在运行。"
+ "flash.second.done.lead": "接下来，本页面会确认两个接收机上的 RadioFoundry 都在运行。",
+ "editor.profile.labels": "通话组标签顺序",
+ "editor.profile.backlight": "背光定时器",
+ "editor.profile.backlight_unavailable": "在两台电台的设置 > 显示中保存背光变暗/关闭选项，然后重新导出。"
 }

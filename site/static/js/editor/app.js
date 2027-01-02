@@ -5,7 +5,7 @@
 // bug report (report.js). The working codeplug is kept in this browser (IndexedDB) so a reload doesn't lose edits.
 
 import { h, t, ROOT, HOME, API, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js";
-import { GROUPS, validateProfile, readProfile, writeProfile } from "../codeplug/settingsprofile.js";
+import { GROUPS, backlightAvailable, validateProfile, readProfile, writeProfile } from "../codeplug/settingsprofile.js";
 import { equal } from "../flasher/bytes.js";
 import { SerialStream, serialSupported, choosePort, RFOUNDRY_USB, CABLES, browserErrorKey, noDeviceChosen, knownRadioPort } from "../flasher/link.js";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js";
@@ -721,15 +721,17 @@ function importPreferences(p) {
 			if (p.board !== target.board || p.firmware !== target.firmware)
 				throw Error(t("editor.profile.mismatch"));
 			const boxes = Object.entries(GROUPS).map(([name, bit]) => ({
-				name, bit, input: h("input", { type: "checkbox", checked: true }),
+				name, bit, input: h("input", { type: "checkbox", checked: bit <= GROUPS.microphone,
+					disabled: bit === GROUPS.backlight && !backlightAvailable(p) }),
 			}));
 			const mask = await new Promise(resolve => {
 				dialog(t("editor.profile.import"), [
 					h("p", {}, t("editor.profile.confirm")),
 					h("p", {}, target.board + " / " + target.firmware),
-					...boxes.map(({ name, input }) => h("p", {},
+					...boxes.map(({ name, bit, input }) => h("p", {},
 						h("label", {}, input, " ", t("editor.profile." + name)),
-						h("code", {}, " " + JSON.stringify(p.preferences[name])))),
+						h("code", {}, " " + (bit === GROUPS.backlight && !backlightAvailable(p) ?
+						t("editor.profile.backlight_unavailable") : JSON.stringify(p.preferences[name]))))),
 				], t("editor.profile.apply"), close => {
 					resolve(boxes.reduce((m, b) => m | (b.input.checked ? b.bit : 0), 0));
 					close();
@@ -741,6 +743,8 @@ function importPreferences(p) {
 				throw Error(t("editor.profile.swapped"));
 			const backup = await readProfile(c.transport.link, current.board, current.firmware);
 			saveProfile(backup, "destination-preferences-before-import.json");
+			if ((mask & GROUPS.backlight) && !backlightAvailable(backup))
+				throw Error(t("editor.profile.backlight_unavailable"));
 			await writeProfile(c.transport.link, p, mask, current.board, current.firmware);
 			say(t("editor.profile.applied"));
 		} catch (e) {

@@ -6,12 +6,15 @@
 #define RFOUNDRY_SETTINGS_PROFILE_H
 #include "settings/settings.h"
 
-#define PROFILE_VERSION 1u
-#define PROFILE_SIZE 13u
+#define PROFILE_VERSION 2u
+#define PROFILE_SIZE 18u
 #define PROFILE_DISPLAY 1u
 #define PROFILE_KEYS 2u
 #define PROFILE_MIC 4u
-#define PROFILE_ALL 7u
+#define PROFILE_LABELS 8u
+#define PROFILE_BACKLIGHT 16u
+#define PROFILE_ALL 31u
+#define PROFILE_TIMER_UNAVAILABLE 0xFFFFu
 
 static inline uint16_t profile_u16(const uint8_t *p)
 {
@@ -21,6 +24,20 @@ static inline void profile_put16(uint8_t *p, uint16_t v)
 {
 	p[0] = (uint8_t)v;
 	p[1] = (uint8_t)(v >> 8);
+}
+// Only the combinations offered by Settings > Display > Backlight Dim/Off.
+static inline bool profile_backlight_valid(uint16_t dim, uint16_t off)
+{
+	if (dim == 0)
+		return off == 0;
+	if (dim != 5 && dim != 10 && dim != 30 && dim != 60 && dim != 120)
+		return false;
+	return off == dim * 4u || (dim != 5 && off == 0);
+}
+static inline bool profile_backlight_stored(const settings_t *s)
+{
+	// Never initialize rs_stored: that would also activate unrelated radio settings.
+	return s->rs_stored == 1 && profile_backlight_valid(s->rs_backlight_dim_s, s->rs_backlight_off_s);
 }
 static inline void settings_profile_read(const settings_t *s, uint8_t *p)
 {
@@ -34,6 +51,10 @@ static inline void settings_profile_read(const settings_t *s, uint8_t *p)
 	profile_put16(p + 8, s->long_press_ms);
 	profile_put16(p + 10, s->repeat_ms);
 	p[12] = s->mic_gain;
+	p[13] = (s->updown_home & SETTINGS_HOME_LABEL_FIRST) != 0;
+	bool stored = profile_backlight_stored(s);
+	profile_put16(p + 14, stored ? s->rs_backlight_dim_s : PROFILE_TIMER_UNAVAILABLE);
+	profile_put16(p + 16, stored ? s->rs_backlight_off_s : PROFILE_TIMER_UNAVAILABLE);
 }
 static inline bool settings_profile_valid(const uint8_t *p, size_t n)
 {
@@ -47,11 +68,15 @@ static inline bool settings_profile_valid(const uint8_t *p, size_t n)
 	    (lock > 3600 || (press && (press < 200 || press > 3000)) ||
 	     (repeat && (repeat < 40 || repeat > 1000))))
 		return false;
-	return !(p[1] & PROFILE_MIC) || p[12] <= 10;
+	if ((p[1] & PROFILE_MIC) && p[12] > 10)
+		return false;
+	if ((p[1] & PROFILE_LABELS) && p[13] > 1)
+		return false;
+	return !(p[1] & PROFILE_BACKLIGHT) || profile_backlight_valid(profile_u16(p + 14), profile_u16(p + 16));
 }
 static inline bool settings_profile_apply(settings_t *s, const uint8_t *p, size_t n)
 {
-	if (!settings_profile_valid(p, n))
+	if (!settings_profile_valid(p, n) || ((p[1] & PROFILE_BACKLIGHT) && !profile_backlight_stored(s)))
 		return false;
 	if (p[1] & PROFILE_DISPLAY) {
 		settings_set_display_theme(s, p[2]);
@@ -66,6 +91,13 @@ static inline bool settings_profile_apply(settings_t *s, const uint8_t *p, size_
 	}
 	if (p[1] & PROFILE_MIC)
 		s->mic_gain = p[12];
+	if (p[1] & PROFILE_LABELS)
+		s->updown_home = (uint8_t)((s->updown_home & ~SETTINGS_HOME_LABEL_FIRST) |
+					 (p[13] ? SETTINGS_HOME_LABEL_FIRST : 0));
+	if (p[1] & PROFILE_BACKLIGHT) {
+		s->rs_backlight_dim_s = profile_u16(p + 14);
+		s->rs_backlight_off_s = profile_u16(p + 16);
+	}
 	return true;
 }
 #endif

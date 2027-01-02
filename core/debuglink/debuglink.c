@@ -912,7 +912,10 @@ static size_t cmd_settings_profile(const uint8_t *req, uint16_t len, uint8_t *ou
 		settings_end(hal_millis());
 		return status_only(out, DL_ST_REFUSED);
 	}
-	settings_profile_apply(s, req + 1, len - 1);
+	if (!settings_profile_apply(s, req + 1, len - 1)) {
+		settings_end(hal_millis());
+		return status_only(out, DL_ST_REFUSED);
+	}
 	settings_end(hal_millis());
 	if (!settings_flush()) {
 		// Best effort recovery of only the selected preferences; the settings ring retains committed records.
